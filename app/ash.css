@@ -735,12 +735,6 @@ dialog {
   .poster.active {
     scale: 1;
   }
-  .mapChoice span {
-    transition: translate 0.25s;
-  }
-  .mapChoice:hover span {
-    translate: 2px -2px;
-  }
 }
 .mediaLinks,
 .mediaLinks a,
@@ -1464,25 +1458,27 @@ dialog {
   overflow: hidden;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .spotlight .poster,
   .familyPodium .podiumBackdrop,
-  .matchBanner .scene,
-  .mapRate .scene,
-  .mapChoice .scene,
   .match .scene,
-  .spotlight .poster {
+  .mapChoice .scene {
     transition:
-      scale 0.55s ease,
-      opacity 0.45s,
-      transform 0.45s ease;
+      scale 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
+      opacity 0.45s ease;
   }
+  .spotlight:hover .poster.active,
   .familyPodium:hover .podiumBackdrop,
-  .matchBanner:hover .scene,
-  .spotlight:hover .poster.active {
+  .match:hover .scene,
+  .mapChoice:hover .scene {
+    scale: 1.12;
+  }
+  .matchBanner .scene {
+    transition: scale 0.55s ease, opacity 0.45s;
+  }
+  .matchBanner:hover .scene {
     scale: 1.07;
   }
-  .mapRate:hover .scene,
-  .mapChoice:hover .scene,
-  .match:hover .scene {
+  .mapRate:hover .scene {
     transform: scale(1.07);
   }
 }

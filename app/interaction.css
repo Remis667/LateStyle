@@ -100,10 +100,6 @@
       transform 0.45s ease,
       opacity 0.25s;
   }
-  .match:hover .scene,
-  .mapChoice:hover .scene {
-    transform: scale(1.045);
-  }
   .spin {
     animation: spin 0.85s linear infinite;
   }
