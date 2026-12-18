@@ -1,3 +1,4 @@
+import { Callouts } from "./callouts";
 import { branding } from "./branding";
 import {
   useEffect,
@@ -37,12 +38,35 @@ const distance = (a: XY, b: XY) =>
 const midpoint = (a: XY, b?: XY) =>
   b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
 
+// World drafts use a single level-6 frame centred on the 3600 × 4600 overview.
+const worldZoom = Math.log2(576 / 4600) - 3;
+export const sites = Object.entries(spawns).map(
+  ([name, [id, x, y, , , base]]) => {
+    const ratio = 2 ** (6 - base);
+    const logo = branding(name);
+    const center = {
+      x: 500 + ((x - 1800) * 8000) / 1024,
+      y: 500 + ((y - 2300) * 8000) / 576,
+    };
+    return {
+      name,
+      id,
+      ...center,
+      logo,
+      ratio,
+      camera: { ...center, zoom: Math.min(2, logo.zoom + base - 6) },
+      transform: `translate(${center.x} ${center.y}) scale(${ratio}) translate(-500 -500)`,
+    };
+  },
+);
+
 export function useForge(
   name: string,
   canvas: RefObject<HTMLButtonElement | null>,
   handleWheel: (event: WheelEvent) => boolean,
 ) {
-  const initial = { ...home, zoom: branding(name).zoom };
+  const world = name === "world";
+  const initial = { ...home, zoom: world ? worldZoom : branding(name).zoom };
   const [camera, updateCamera] = useState<Camera>(initial);
   const pointers = useRef(new Map<number, XY>());
   const gesture = useRef<{
@@ -65,7 +89,9 @@ export function useForge(
         pixels: number,
       ) {
         const ratio = (factor * 1000) / pixels;
-        const margin = Math.min(radius, (extent * ratio) / 2);
+        const margin = world
+          ? Math.min(radius * 0.8, extent * ratio * 0.4)
+          : Math.min(radius, (extent * ratio) / 2);
         return Math.max(
           500 - center * ratio + margin,
           Math.min(value, 500 + (extent - center) * ratio - margin),
@@ -89,7 +115,10 @@ export function useForge(
     };
   };
   function navigate(cam: Camera, from: XY, to: XY, change: number) {
-    const zoom = Math.min(8 - base, Math.max(1 - base, cam.zoom + change));
+    const zoom = Math.min(
+      8 - base,
+      Math.max(world ? worldZoom : 1 - base, cam.zoom + change),
+    );
     return {
       zoom,
       x: cam.x + (from.x - 500) / 2 ** cam.zoom - (to.x - 500) / 2 ** zoom,
@@ -159,6 +188,10 @@ export function useForge(
     scale,
     offsetX,
     offsetY,
+    jump: (name: string) => {
+      const target = sites.find((s) => s.name === name);
+      if (target) setCamera(target.camera);
+    },
     reset: () => {
       setCamera(initial);
     },
@@ -167,7 +200,13 @@ export function useForge(
   };
 }
 
-export function ArenaBackdrop({ name }: { name: string }) {
+export function ArenaBackdrop({
+  name,
+  detail,
+}: {
+  name: string;
+  detail?: number;
+}) {
   const [id, cx, cy, , , base] = spawns[name];
   const detailHeight = [0, 9, 11, 13].includes(id) ? 1120 : 1360;
   // All imagery shares the same 1024×576 spawn frame as the vector guides.
@@ -192,10 +231,12 @@ export function ArenaBackdrop({ name }: { name: string }) {
   }
   return (
     <g pointerEvents="none">
-      {layer("world", 2 ** (base - 3), cx, cy, 3600, 4600)}
+      {detail === undefined &&
+        layer("world", 2 ** (base - 3), cx, cy, 3600, 4600)}
       {layer("low" + id, 4)}
-      {layer("ref" + id, 1)}
+      {(detail === undefined || detail > 0.28) && layer("ref" + id, 1)}
       {base < 8 &&
+        (detail === undefined || detail > 0.85) &&
         layer(
           "hi" + id,
           2 ** (base - 8),
@@ -205,5 +246,146 @@ export function ArenaBackdrop({ name }: { name: string }) {
           detailHeight,
         )}
     </g>
+  );
+}
+
+type WorldView = ReturnType<typeof useForge>;
+export function WorldBackdrop({
+  view,
+  labels,
+}: {
+  view: WorldView;
+  labels: boolean;
+}) {
+  const visible = sites.filter((site) => {
+    const margin = site.ratio * 3500;
+    return (
+      site.x + margin >= view.offsetX &&
+      site.y + margin >= view.offsetY &&
+      site.x - margin <= view.offsetX + 1000 / view.scale &&
+      site.y - margin <= view.offsetY + 1000 / view.scale
+    );
+  });
+  // Paint the nearest detailed terrain last where neighbouring crops overlap.
+  const distanceToView = (site: (typeof sites)[number]) =>
+    Math.hypot(
+      site.x - view.offsetX - 500 / view.scale,
+      ((site.y - view.offsetY - 500 / view.scale) * 9) / 16,
+    );
+  visible.sort((a, b) => distanceToView(b) - distanceToView(a));
+  return (
+    <g pointerEvents="none">
+      <image
+        href="/arenas/world.webp"
+        x={500 - (1800 * 8000) / 1024}
+        y={500 - (2300 * 8000) / 576}
+        width={(3600 * 8000) / 1024}
+        height={(4600 * 8000) / 576}
+        preserveAspectRatio="none"
+      />
+      {view.zoom > 3.5 &&
+        visible.map((s) => (
+          <g key={s.id} transform={s.transform}>
+            <ArenaBackdrop name={s.name} detail={view.scale * s.ratio} />
+          </g>
+        ))}
+      {visible.map(({ name, id, transform, ratio, logo }) => (
+        <g key={id} transform={transform}>
+          <Callouts
+            name={name}
+            scale={view.scale * ratio}
+            labels={labels && view.zoom > 4}
+          />
+          {view.zoom > 4 && (
+            <image
+              href="/late.png"
+              x={logo.x - logo.size / 2}
+              y={logo.y - (logo.size * 8) / 9}
+              width={logo.size}
+              height={(logo.size * 16) / 9}
+              opacity={0.22}
+              preserveAspectRatio="none"
+            />
+          )}
+        </g>
+      ))}
+    </g>
+  );
+}
+
+// Separate nearby labels in screen space, keeping the anchor on the actual spawn.
+export function WorldLinks({
+  view,
+  width,
+  jump,
+}: {
+  view: WorldView;
+  width: number;
+  jump: (name: string) => void;
+}) {
+  if (view.zoom > 4) return null;
+  const height = (width * 9) / 16;
+  const anchors = sites
+    .map((s) => ({
+      name: s.name,
+      x: ((s.x - view.offsetX) * view.scale * width) / 1000,
+      y: ((s.y - view.offsetY) * view.scale * height) / 1000,
+    }))
+    .filter((p) => p.x > 0 && p.x < width && p.y > 0 && p.y < height);
+  if (width < 560)
+    return (
+      <>
+        {anchors.map(({ x, y, name }) => (
+          <button
+            type="button"
+            className="worldDot"
+            key={name}
+            aria-label={name}
+            style={{ left: x, top: y }}
+            onClick={() => jump(name)}
+          />
+        ))}
+      </>
+    );
+  return (
+    <>
+      {[-1, 1].map((side) => {
+        const list = anchors
+          .filter((p) => (p.x < width / 2 ? -1 : 1) === side)
+          .sort((a, b) => a.y - b.y);
+        let last = 0;
+        return list.map(({ name, x, y }, i) => {
+          const top = Math.max(
+            last + 31,
+            Math.min(y, height - 18 - (list.length - i - 1) * 31),
+          );
+          last = top;
+          const left =
+            side < 0 ? Math.max(135, x - 45) : Math.min(width - 135, x + 45);
+          return (
+            <div key={name} className="worldLink" style={{ left: x, top: y }}>
+              <i
+                style={{
+                  width: Math.hypot(left - x, top - y),
+                  transform: `rotate(${Math.atan2(top - y, left - x)}rad)`,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => jump(name)}
+                style={{
+                  left: left - x,
+                  top: top - y,
+                  transform:
+                    side < 0 ? "translate(-100%,-50%)" : "translateY(-50%)",
+                }}
+              >
+                {name}
+              </button>
+            </div>
+          );
+        });
+      })}
+    </>
   );
 }

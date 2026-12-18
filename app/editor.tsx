@@ -1,7 +1,13 @@
 import { branding } from "./branding";
 import { Callouts } from "./callouts";
 import { guides } from "../lib/callouts";
-import { ArenaBackdrop, spawnURL, useForge } from "./forge";
+import {
+  WorldBackdrop,
+  WorldLinks,
+  ArenaBackdrop,
+  spawnURL,
+  useForge,
+} from "./forge";
 import Picker from "./picker";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
@@ -83,6 +89,8 @@ function readDraft(key: string) {
   }
 }
 export default function Editor() {
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => setReady(true), []);
   const [selectedKey, select] = useState("");
   const [size, setSize] = useSetting("location-size", "all", true);
   const [old, setOld] = useState<number[]>([]);
@@ -186,85 +194,67 @@ export default function Editor() {
               <button
                 key={key}
                 aria-pressed={size === key}
-                onClick={() => setSize(key)}
+                onClick={() => {
+                  if (key !== size) switchView(() => setSize(key));
+                }}
               >
                 {
-                  [t("Все", "All"), t("Малые", "Small"), t("Большие", "Large")][
-                    i
-                  ]
+                  [
+                    t("Общая карта", "World map"),
+                    t("Малые", "Small"),
+                    t("Большие", "Large"),
+                  ][i]
                 }
               </button>
             ))}
           </div>
         </div>
-        <p className="mapRateNote">
-          {t(
-            "Средний винрейт сторон за все сезоны · DEMO",
-            "Side win rates across all seasons · DEMO",
-          )}
-        </p>
-        <div className="mapGrid" key={size}>
-          {locations.map(({ name, key, large }, i) => {
-            if (size !== "all" && size !== (large ? "large" : "small"))
-              return null;
-            const variants = locations.flatMap((location, index) =>
-              location.name === name ? [index] : [],
-            );
-            if (size === "all" && variants.length > 1) {
-              if (i !== variants[0]) return null;
-              return (
-                <article
-                  key={key}
-                  className="mapChoice mapVariants"
-                  aria-labelledby={key + "-title"}
-                >
-                  <Scene id={i} />
-                  <SideRates indices={variants} />
-                  <b className="mapTitle" id={key + "-title"}>
-                    {name}
-                  </b>
-                  <ArrowUpRight aria-hidden="true" size={21} />
+        {size === "all" ? (
+          <section className="card padded editor worldEditor">
+            {ready ? (
+              <Draft
+                storageKey={"draft-world-v1-" + phase}
+                forgeSource="world"
+                map={-1}
+                onRisk={setUnsafe}
+                worldPhase={{
+                  phase,
+                  change: (n) => switchView(() => change(n)),
+                }}
+              />
+            ) : (
+              <Spinner />
+            )}
+          </section>
+        ) : (
+          <>
+            <p className="mapRateNote">
+              {t(
+                "Средний винрейт сторон за все сезоны · DEMO",
+                "Side win rates across all seasons · DEMO",
+              )}
+            </p>
+            <div className="mapGrid" key={size}>
+              {locations.map(({ name, key, large }, i) => {
+                if (size !== (large ? "large" : "small")) return null;
+                return (
                   <button
-                    type="button"
-                    className="openVariant"
-                    aria-label={
-                      t("Открыть ", "Open ") + name + " · " + label(i)
-                    }
+                    id={"location-" + i}
+                    key={key}
+                    className="mapChoice"
                     onClick={() => choose(i)}
-                  />
-                  <div className="mapVariantActions">
-                    {variants.map((index) => (
-                      <button
-                        type="button"
-                        key={index}
-                        className="sizeMark"
-                        id={"location-" + index}
-                        aria-label={name + " · " + label(index)}
-                        onClick={() => choose(index)}
-                      >
-                        {label(index)}
-                      </button>
-                    ))}
-                  </div>
-                </article>
-              );
-            }
-            return (
-              <button
-                id={"location-" + i}
-                key={key}
-                className="mapChoice"
-                onClick={() => choose(i)}
-              >
-                <Scene id={i} />
-                <SideRates indices={[i]} />
-                <small className="sizeMark">{label(i)}</small>
-                <b className="mapTitle">{name}</b>
-                <ArrowUpRight aria-hidden="true" size={21} />
-              </button>
-            );
-          })}
-        </div>
+                  >
+                    <Scene id={i} />
+                    <SideRates indices={[i]} />
+                    <small className="sizeMark">{label(i)}</small>
+                    <b className="mapTitle">{name}</b>
+                    <ArrowUpRight aria-hidden="true" size={21} />
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
         {old.length > 0 && (
           <details>
             <summary>{t("Прежние схемы", "Previous tactics")}</summary>
@@ -272,7 +262,7 @@ export default function Editor() {
               <button
                 className="more"
                 key={i}
-                onClick={() => choose(i + maps.length)}
+                onClick={() => switchView(() => choose(i + maps.length))}
               >
                 {legacyMaps[i]}
               </button>
@@ -401,19 +391,26 @@ function MapEditor({
   );
 }
 function Draft({
+  worldPhase,
   map,
   storageKey,
   onRisk,
   forgeSource,
 }: {
   map: number;
+  worldPhase?: { phase: number; change: (n: number) => void };
   storageKey: string;
   forgeSource: string;
   onRisk: (v: boolean) => void;
 }) {
   const { t } = useSite();
   const notify = useNotify();
-  const [showGuide, setShowGuide] = useSetting("show-callouts", true);
+  const world = !!worldPhase;
+  const [destination, setDestination] = useState(-1);
+  const [showGuide, setShowGuide] = useSetting(
+    world ? "world-callouts" : "show-callouts",
+    true,
+  );
   const [expanded, setExpanded] = useState(true);
   const [initial, load] = useState(() => readDraft(storageKey));
   const recovery = recoveries.get(storageKey);
@@ -423,7 +420,10 @@ function Draft({
     selected: -1,
   }));
   const { points, selected } = current;
-  const [tool, pick] = useSetting("map-tool", MOUSE as number);
+  const [tool, pick] = useSetting(
+    world ? "world-tool" : "map-tool",
+    MOUSE as number,
+  );
   const [past, remember] = useState<Snapshot[]>([]);
   const [future, forward] = useState<Snapshot[]>([]);
   const [savedAt, stamp] = useState(0);
@@ -485,18 +485,27 @@ function Draft({
       defaults.map((_, i) => (i === brush ? color : (inks[i] ?? "#ffffff"))),
     );
   }
-  const view = useForge(forgeSource ? maps[map] : "", canvas, (e) => {
-    if (stroke.current || drag.current) return true;
-    if (adjustable && (e.ctrlKey || e.metaKey)) {
-      const n = limitSize(
-        brush,
-        size - Math.sign(e.deltaY) * (brush === ZONE ? 5 : 1),
-      );
-      if (n !== size) configure(n, ink);
-      return true;
-    }
-    return e.ctrlKey || e.metaKey;
-  });
+  const view = useForge(
+    world ? "world" : forgeSource ? maps[map] : "",
+    canvas,
+    (e) => {
+      if (stroke.current || drag.current) return true;
+      if (adjustable && (e.ctrlKey || e.metaKey)) {
+        const n = limitSize(
+          brush,
+          size - Math.sign(e.deltaY) * (brush === ZONE ? 5 : 1),
+        );
+        if (n !== size) configure(n, ink);
+        return true;
+      }
+      return e.ctrlKey || e.metaKey;
+    },
+  );
+  function goTo(index: number) {
+    setDestination(index);
+    if (index < 0) view.reset();
+    else view.jump(maps[index]);
+  }
   const [canvasWidth, setCanvasWidth] = useState(1000);
   useLayoutEffect(() => {
     const node = canvas.current;
@@ -734,9 +743,13 @@ function Draft({
           },
     );
   }
+  const drawSize =
+    world && (tool === PEN || tool === ZONE)
+      ? Math.min(800, size / view.scale)
+      : size;
   function add(x: number, y: number) {
     if (tool === MOUSE) return;
-    const point: Point = { x, y, tool, size, color: ink };
+    const point: Point = { x, y, tool, size: drawSize, color: ink };
     if (tool === 1) {
       point.routeId = activeRoute ? routeId : crypto.randomUUID();
       setRouteId(point.routeId);
@@ -791,7 +804,7 @@ function Draft({
       </div>
     );
   const displayed = preview ?? points;
-  const logo = branding(forgeSource ? maps[map] : "");
+  const logo = branding(!world && forgeSource ? maps[map] : "");
   const logoHeight = logo.size * (forgeSource ? 16 / 9 : 1);
   const covered = displayed.some(
     (p) =>
@@ -799,6 +812,46 @@ function Draft({
   );
   return (
     <div className="draft">
+      {worldPhase && (
+        <div className="worldNav">
+          <Picker<number>
+            label={t("Перейти к ВЗП", "Go to match area")}
+            value={destination}
+            options={[
+              [-1, t("Вся карта GTA", "Full GTA map")],
+              ...locations.map(({ name, large }, i): [number, string] => [
+                i,
+                name +
+                  " · " +
+                  (large ? t("Большая", "Large") : t("Малая", "Small")),
+              ]),
+            ]}
+            change={goTo}
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              goTo(destination);
+              canvas.current?.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            <LocateFixed size={17} />
+            {t("Перейти", "Go")}
+          </button>
+          <Picker<number>
+            label={t("Этап", "Phase")}
+            value={worldPhase.phase}
+            options={[
+              [0, t("Атака", "Attack")],
+              [1, t("Бой", "Battle")],
+            ]}
+            change={worldPhase.change}
+          />
+          {destination >= 0 && <SideRates indices={[destination]} compact />}
+        </div>
+      )}
+
       <div className="filters tools">
         {[MOUSE, 0, 1, PEN, ZONE].map((i) => {
           const Icon = icons[i];
@@ -821,11 +874,15 @@ function Draft({
         {forgeSource && (
           <button
             className="plain"
-            title={t("К спавну", "Reset view")}
-            onClick={view.reset}
+            title={
+              world ? t("Вся карта", "Overview") : t("К спавну", "Reset view")
+            }
+            onClick={world ? () => goTo(-1) : view.reset}
           >
             <LocateFixed />
-            <span>{t("К спавну", "Reset view")}</span>
+            <span>
+              {world ? t("Вся карта", "Overview") : t("К спавну", "Reset view")}
+            </span>
           </button>
         )}
         <div className="historyButtons">
@@ -878,7 +935,7 @@ function Draft({
         ) : (
           <span className="toolHint">{hints[tool]}</span>
         )}
-        {forgeSource && guides[maps[map]] && (
+        {forgeSource && (world || guides[maps[map]]) && (
           <button
             type="button"
             className="guideToggle"
@@ -909,7 +966,9 @@ function Draft({
               <button
                 ref={canvas}
                 data-mouse={tool === MOUSE}
-                className={locations[map] ? "canvas widescreen" : "canvas"}
+                className={
+                  world || locations[map] ? "canvas widescreen" : "canvas"
+                }
                 aria-label={hints[tool]}
                 aria-describedby="drawing-tip"
                 onContextMenu={(e) => e.preventDefault()}
@@ -947,7 +1006,7 @@ function Draft({
                           x,
                           y,
                           tool,
-                          size,
+                          size: drawSize,
                           color: ink,
                           path: [
                             [0, 0],
@@ -1098,19 +1157,25 @@ function Draft({
                   viewBox={view.viewBox}
                   aria-hidden
                 >
-                  {forgeSource && <ArenaBackdrop name={maps[map]} />}
-                  <image
-                    href="/late.png"
-                    x={logo.x - logo.size / 2}
-                    y={logo.y - logoHeight / 2}
-                    width={logo.size}
-                    height={logoHeight}
-                    preserveAspectRatio="none"
-                    pointerEvents="none"
-                    opacity={covered ? 0.07 : 0.36}
-                  />
-                  {showGuide && forgeSource && (
-                    <Callouts name={maps[map]} scale={view.scale} />
+                  {world ? (
+                    <WorldBackdrop view={view} labels={showGuide} />
+                  ) : (
+                    <>
+                      {forgeSource && <ArenaBackdrop name={maps[map]} />}
+                      <image
+                        href="/late.png"
+                        x={logo.x - logo.size / 2}
+                        y={logo.y - logoHeight / 2}
+                        width={logo.size}
+                        height={logoHeight}
+                        preserveAspectRatio="none"
+                        pointerEvents="none"
+                        opacity={covered ? 0.07 : 0.36}
+                      />
+                      {showGuide && forgeSource && (
+                        <Callouts name={maps[map]} scale={view.scale} />
+                      )}
+                    </>
                   )}
                   <Marks
                     width={canvasWidth}
@@ -1122,6 +1187,39 @@ function Draft({
                   />
                 </svg>
               </button>
+              {world && (
+                <>
+                  {tool === MOUSE && (
+                    <WorldLinks
+                      view={view}
+                      width={canvasWidth}
+                      jump={(name) =>
+                        goTo(
+                          maps[destination] === name
+                            ? destination
+                            : maps.indexOf(name),
+                        )
+                      }
+                    />
+                  )}
+                  <div className="worldZoom">
+                    <button
+                      type="button"
+                      aria-label={t("Приблизить", "Zoom in")}
+                      onClick={() => view.zoomBy(1)}
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("Отдалить", "Zoom out")}
+                      onClick={() => view.zoomBy(-1)}
+                    >
+                      −
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
           <p className="hint" id="drawing-tip">
