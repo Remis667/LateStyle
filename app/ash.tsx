@@ -26,6 +26,21 @@ export default function Ash() {
     }
     function pointer(e: PointerEvent) {
       if (e.pointerType === "touch") return;
+      if (!reduced.matches && e.target instanceof Element) {
+        const card = e.target.closest<HTMLElement>(
+          ".spotlight, .familyPodium, .match, .mapChoice",
+        );
+        if (card) {
+          const { left, top, width, height } = card.getBoundingClientRect();
+          const dx = (e.clientX - left) / width - 0.5;
+          const dy = (e.clientY - top) / height - 0.5;
+          const angle = Math.hypot(dx, dy) * 8;
+          card.style.setProperty(
+            "--photo-tilt",
+            angle ? `${dy} ${-dx} 0 ${angle}deg` : "none",
+          );
+        }
+      }
       active = true;
       tx = e.clientX / innerWidth - 0.5;
       ty = e.clientY / innerHeight - 0.5;

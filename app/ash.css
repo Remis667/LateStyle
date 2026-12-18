@@ -659,9 +659,6 @@ dialog {
   transform: skew(9deg);
   margin-left: 8px;
 }
-.mapChoice span {
-  font: 500 22px var(--heading);
-}
 .archive .photo {
   flex-direction: column;
   align-items: start;
@@ -1458,11 +1455,21 @@ dialog {
   overflow: hidden;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .spotlight,
+  .familyPodium,
+  .match .photo,
+  .mapChoice {
+    perspective: 950px;
+  }
+  .spotlight {
+    perspective: 1900px;
+  }
   .spotlight .poster,
   .familyPodium .podiumBackdrop,
   .match .scene,
   .mapChoice .scene {
     transition:
+      rotate 0.32s ease-out,
       scale 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
       opacity 0.45s ease;
   }
@@ -1470,6 +1477,7 @@ dialog {
   .familyPodium:hover .podiumBackdrop,
   .match:hover .scene,
   .mapChoice:hover .scene {
+    rotate: var(--photo-tilt, none);
     scale: 1.2;
   }
   .matchBanner .scene {
@@ -1715,52 +1723,58 @@ dialog {
   color: var(--sub);
   margin: 0 0 14px;
 }
-.mapSideRates {
-  position: absolute;
-  right: 12px;
-  top: 12px;
+
+.mapGrid .mapChoice {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px 12px;
-  text-align: center;
-  font: 600 12px var(--heading);
-  padding: 8px 11px;
-  border-radius: 10px;
-  border: 1px solid #ffffff36;
-  background: #101010e8;
-  color: #fff;
-  pointer-events: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: end;
+  align-items: center;
+  gap: 9px;
 }
+.mapChoice::before {
+  background: linear-gradient(0deg, #060606f5, #08080898 30%, transparent 68%);
+}
+.mapChoice .mapSideRates {
+  grid-area: 2 / 1 / 3 / -1;
+}
+.mapSideRates,
 .mapSideRates div {
-  display: grid;
-  gap: 4px;
-}
-.mapSideRates strong {
-  font-size: 19px;
-  font-variant-numeric: tabular-nums;
-}
-.mapSideRates small {
-  color: #d3d3d3;
-  font-size: 10px;
-}
-.mapSample {
-  grid-column: 1/-1;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  pointer-events: none;
   white-space: nowrap;
 }
+.mapSideRates {
+  gap: 12px;
+  font: 500 14px/1.2 var(--heading);
+  color: #fff;
+}
+.mapSideRates small {
+  color: #ddd;
+  font-size: 12px;
+}
+.mapSideRates strong {
+  font-variant-numeric: tabular-nums;
+}
+.mapSideRates .mapSample {
+  margin-left: auto;
+  color: #bbb;
+}
 .mapSideRates.inlineRates {
-  position: static;
   width: fit-content;
   margin: 12px auto;
-  column-gap: 24px;
+  flex-wrap: wrap;
 }
-@media (max-width: 420px) {
-  .mapSideRates {
-    right: 8px;
-    top: 8px;
-    padding: 6px 8px;
-    gap: 3px 8px;
+@media (max-width: 380px) {
+  .mapGrid .mapChoice {
+    padding: 14px;
   }
-  .mapSideRates strong {
-    font-size: 16px;
+  .mapSideRates {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .mapSideRates small {
+    font-size: 11px;
   }
 }

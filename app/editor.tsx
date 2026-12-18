@@ -5,6 +5,7 @@ import { ArenaBackdrop, spawnURL, useForge } from "./forge";
 import Picker from "./picker";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
+  ArrowUpRight,
   LocateFixed,
   Undo2,
   Redo2,
@@ -222,7 +223,7 @@ export default function Editor() {
                   <b className="mapTitle" id={key + "-title"}>
                     {name}
                   </b>
-                  <span aria-hidden="true">↗</span>
+                  <ArrowUpRight aria-hidden="true" size={21} />
                   <button
                     type="button"
                     className="openVariant"
@@ -259,7 +260,7 @@ export default function Editor() {
                 <SideRates indices={[i]} />
                 <small className="sizeMark">{label(i)}</small>
                 <b className="mapTitle">{name}</b>
-                <span aria-hidden="true">↗</span>
+                <ArrowUpRight aria-hidden="true" size={21} />
               </button>
             );
           })}
@@ -328,7 +329,8 @@ function SideRates({
         <strong>{rate(defenseWins)}</strong>
       </div>
       <small className="mapSample">
-        {games.length} {t("ВЗП", "matches")} · DEMO
+        {games.length} {t("ВЗП", "matches")}
+        {compact && " · DEMO"}
       </small>
     </div>
   );
