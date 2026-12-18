@@ -290,20 +290,45 @@ function Stats({ row, player }: { row: Row; player: boolean }) {
         ))}
       </dl>
       <h3>{t("Винрейт по картам", "Win rate by map")}</h3>
-      {maps.map((map, i) => {
-        const games = row.history.filter((m) => m.map === i);
-        if (!games.length) return null;
-        const wins = games.filter((m) => m.winner === row.family).length;
-        return (
-          <div className="rate" key={i}>
-            <span>
-              {map} · {locations[i].large ? "L" : "S"}
-            </span>
-            <progress max={games.length} value={wins} />
-            <b>{Math.round((100 * wins) / games.length)}%</b>
-          </div>
-        );
-      })}
+      <div className="mapRates">
+        {locations.map((location, i) => {
+          const games = row.history.filter((m) => m.map === i);
+          if (!games.length) return null;
+          const wins = games.filter((m) => m.winner === row.family).length;
+          const rate = Math.round((100 * wins) / games.length);
+          return (
+            <article
+              key={location.key}
+              className={rate < 50 ? "mapRate low" : "mapRate"}
+            >
+              <div className="mapRatePhoto">
+                <Scene id={i} />
+                <span>{location.large ? "L" : "S"}</span>
+              </div>
+              <div className="mapRateBody">
+                <strong>{location.name}</strong>
+                <div className="mapRateScore">
+                  <b>{rate}%</b>
+                  <span>
+                    {t("ВЗП", "Matches")} · {games.length}
+                  </span>
+                </div>
+                <div className="mapRateTrack" aria-hidden="true">
+                  <div style={{ width: rate + "%" }} />
+                </div>
+                <div className="mapRateRecord">
+                  <span>
+                    {t("Победы", "Wins")} {wins}
+                  </span>
+                  <span>
+                    {t("Поражения", "Losses")} {games.length - wins}
+                  </span>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </>
   );
 }
