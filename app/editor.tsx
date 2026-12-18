@@ -1,0 +1,1216 @@
+import { Callouts } from "./callouts";
+import { guides } from "../lib/callouts";
+import { ArenaBackdrop, spawnURL, useForge } from "./forge";
+import Picker from "./picker";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import {
+  LocateFixed,
+  Undo2,
+  Redo2,
+  Trash2,
+  Check,
+  AlertCircle,
+  HelpCircle,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
+import { maps, locations, legacyMaps } from "../lib/demo";
+import { useSite } from "./shell";
+import {
+  Scene,
+  Confirm,
+  Spinner,
+  useGuard,
+  useSetting,
+  useNotify,
+} from "./feedback";
+
+import {
+  Brush,
+  Marks,
+  icons,
+  MOUSE,
+  PEN,
+  ZONE,
+  limitSize,
+  defaults,
+  type Point,
+} from "./drawing";
+type Snapshot = { points: Point[]; selected: number };
+type Drag = {
+  pointer: number;
+  index: number;
+  startX: number;
+  startY: number;
+  original: Point;
+};
+const recoveries = new Map<
+  string,
+  { points: Point[]; base: string | null | undefined }
+>();
+function readDraft(key: string) {
+  try {
+    const raw = localStorage.getItem(key);
+    const data = JSON.parse(raw ?? "[]");
+    if (
+      !Array.isArray(data) ||
+      !data.every(
+        (p) =>
+          p &&
+          Number.isFinite(p.x) &&
+          Number.isFinite(p.y) &&
+          [0, 1, 2, PEN].includes(p.tool) &&
+          (p.size === undefined ||
+            (Number.isFinite(p.size) && p.size > 0 && p.size <= 800)) &&
+          (p.color === undefined || /^#[a-f0-9]{6}$/i.test(p.color)) &&
+          (p.tool === PEN
+            ? Array.isArray(p.path) &&
+              p.path.every(
+                (v: unknown) =>
+                  Array.isArray(v) &&
+                  v.length === 2 &&
+                  v.every(Number.isFinite),
+              )
+            : p.path === undefined),
+      )
+    )
+      throw Error();
+    return { points: data as Point[], raw };
+  } catch {
+    return null;
+  }
+}
+export default function Editor() {
+  const [selectedKey, select] = useState("");
+  const [size, setSize] = useSetting("location-size", "all", true);
+  const [old, setOld] = useState<number[]>([]);
+  useEffect(() => {
+    try {
+      setOld(
+        legacyMaps
+          .map((_, i) => i)
+          .filter((i) =>
+            [0, 1].some((n) => {
+              const value = localStorage.getItem("draft-" + i + "-" + n);
+              return value && value !== "[]";
+            }),
+          ),
+      );
+    } catch {}
+  }, [selectedKey]);
+  const keys = [...locations.map((l) => l.key), ...legacyMaps];
+  const map = keys.indexOf(selectedKey);
+  const lastCard = useRef<{ index: number; offset: number } | null>(null);
+  const visit = useRef<string>(undefined);
+  const choose = (index: number) => {
+    if (index >= 0) {
+      lastCard.current = { index, offset: window.scrollY };
+      visit.current ??= crypto.randomUUID();
+      history.pushState(
+        { arenaKey: keys[index], arenaVisit: visit.current },
+        "",
+        location.href,
+      );
+    } else if (
+      history.state?.arenaKey &&
+      history.state.arenaVisit === visit.current
+    ) {
+      history.back();
+      return;
+    }
+    select(keys[index] ?? "");
+  };
+  useLayoutEffect(() => {
+    const saved = lastCard.current;
+    if (!saved) return;
+    if (selectedKey) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document
+        .querySelector<HTMLButtonElement>(".editor .more")
+        ?.focus({ preventScroll: true });
+    } else {
+      window.scrollTo({ top: saved.offset, behavior: "instant" });
+      document
+        .getElementById("location-" + saved.index)
+        ?.focus({ preventScroll: true });
+      lastCard.current = null;
+    }
+  }, [selectedKey]);
+  const isWide = !!locations[map];
+  const title = maps[map] ?? legacyMaps[map - maps.length];
+  const [phase, change] = useSetting("phase", 0, true);
+  const [unsafe, setUnsafe] = useState(false);
+  const { t } = useSite();
+  const warning = t(
+    "Изменения не сохранены. Покинуть редактор?",
+    "Changes are unsaved. Leave the editor?",
+  );
+  useGuard(unsafe, warning);
+  useEffect(() => {
+    function navigate(event: PopStateEvent) {
+      if (location.pathname !== "/maps") return;
+      const next =
+        event.state?.arenaVisit === visit.current
+          ? (event.state?.arenaKey ?? "")
+          : "";
+      if (unsafe && !window.confirm(warning)) {
+        history.pushState(
+          { arenaKey: selectedKey, arenaVisit: visit.current },
+          "",
+          location.href,
+        );
+        return;
+      }
+      setUnsafe(false);
+      select(next);
+    }
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, [unsafe, warning, selectedKey]);
+  function switchView(action: () => void) {
+    if (unsafe && !window.confirm(warning)) return;
+    setUnsafe(false);
+    action();
+  }
+  const label = (i: number) =>
+    locations[i]?.large ? t("Большая", "Large") : t("Малая", "Small");
+  if (!title)
+    return (
+      <section className="atlas">
+        <div className="atlasHead">
+          <h1>{t("Карты ВЗП", "Maps")}</h1>
+          <div role="group" aria-label={t("Размер карты", "Map size")}>
+            {["all", "small", "large"].map((key, i) => (
+              <button
+                key={key}
+                aria-pressed={size === key}
+                onClick={() => setSize(key)}
+              >
+                {
+                  [t("Все", "All"), t("Малые", "Small"), t("Большие", "Large")][
+                    i
+                  ]
+                }
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mapGrid" key={size}>
+          {locations.map(({ name, key, large }, i) => {
+            if (size !== "all" && size !== (large ? "large" : "small"))
+              return null;
+            const variants = locations.flatMap((location, index) =>
+              location.name === name ? [index] : [],
+            );
+            if (size === "all" && variants.length > 1) {
+              if (i !== variants[0]) return null;
+              return (
+                <article
+                  key={key}
+                  className="mapChoice mapVariants"
+                  aria-labelledby={key + "-title"}
+                >
+                  <Scene id={i} />
+                  <b className="mapTitle" id={key + "-title"}>
+                    {name}
+                  </b>
+                  <span aria-hidden="true">↗</span>
+                  <button
+                    type="button"
+                    className="openVariant"
+                    aria-label={
+                      t("Открыть ", "Open ") + name + " · " + label(i)
+                    }
+                    onClick={() => choose(i)}
+                  />
+                  <div className="mapVariantActions">
+                    {variants.map((index) => (
+                      <button
+                        type="button"
+                        key={index}
+                        className="sizeMark"
+                        id={"location-" + index}
+                        aria-label={name + " · " + label(index)}
+                        onClick={() => choose(index)}
+                      >
+                        {label(index)}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              );
+            }
+            return (
+              <button
+                id={"location-" + i}
+                key={key}
+                className="mapChoice"
+                onClick={() => choose(i)}
+              >
+                <Scene id={i} />
+                <small className="sizeMark">{label(i)}</small>
+                <b className="mapTitle">{name}</b>
+                <span aria-hidden="true">↗</span>
+              </button>
+            );
+          })}
+        </div>
+        {old.length > 0 && (
+          <details>
+            <summary>{t("Прежние схемы", "Previous tactics")}</summary>
+            {old.map((i) => (
+              <button
+                className="more"
+                key={i}
+                onClick={() => choose(i + maps.length)}
+              >
+                {legacyMaps[i]}
+              </button>
+            ))}
+          </details>
+        )}
+      </section>
+    );
+  return (
+    <MapEditor
+      key={selectedKey}
+      {...{
+        title,
+        map,
+        phase,
+        change,
+        switchView,
+        choose,
+        isWide,
+        selectedKey,
+        setUnsafe,
+      }}
+      sizeLabel={label(map)}
+    />
+  );
+}
+function MapEditor({
+  title,
+  map,
+  phase,
+  change,
+  switchView,
+  choose,
+  isWide,
+  selectedKey,
+  setUnsafe,
+  sizeLabel,
+}: {
+  title: string;
+  map: number;
+  phase: number;
+  change: (value: number) => unknown;
+  switchView: (action: () => void) => void;
+  choose: (value: number) => void;
+  isWide: boolean;
+  selectedKey: string;
+  setUnsafe: (value: boolean) => void;
+  sizeLabel: string;
+}) {
+  const { t } = useSite();
+  const source = isWide ? spawnURL(title) : "";
+  const storageKey =
+    "draft-" + (isWide ? selectedKey : map - maps.length) + "-" + phase;
+  const draftKey = source
+    ? storageKey + "-forge-" + new URL(source).search
+    : storageKey;
+
+  return (
+    <section className="card padded editor">
+      <div className="cap">
+        <button className="more" onClick={() => switchView(() => choose(-1))}>
+          ← {t("Карты", "Maps")}
+        </button>
+        <h2 className="mapTitle">
+          {title}
+          {isWide && <small>{sizeLabel}</small>}
+        </h2>
+        <div className="phaseSelector">
+          <small>{phase === 0 ? "07:00" : "10:00"}</small>
+          <Picker
+            label={t("Этап", "Phase")}
+            value={phase}
+            change={(n) => switchView(() => change(n))}
+            options={[
+              [0, t("Атака", "Attack")],
+              [1, t("Бой", "Battle")],
+            ]}
+          />
+        </div>
+      </div>
+      <Draft
+        storageKey={draftKey}
+        forgeSource={source}
+        map={map}
+        onRisk={setUnsafe}
+      />
+    </section>
+  );
+}
+function Draft({
+  map,
+  storageKey,
+  onRisk,
+  forgeSource,
+}: {
+  map: number;
+  storageKey: string;
+  forgeSource: string;
+  onRisk: (v: boolean) => void;
+}) {
+  const { t } = useSite();
+  const notify = useNotify();
+  const [showGuide, setShowGuide] = useSetting("show-callouts", true);
+  const [expanded, setExpanded] = useState(true);
+  const [initial, load] = useState(() => readDraft(storageKey));
+  const recovery = recoveries.get(storageKey);
+  const previous = useRef(recovery ? recovery.base : initial?.raw);
+  const [current, set] = useState<Snapshot>(() => ({
+    points: recovery?.points ?? initial?.points ?? [],
+    selected: -1,
+  }));
+  const { points, selected } = current;
+  const [tool, pick] = useSetting("map-tool", MOUSE as number);
+  const [past, remember] = useState<Snapshot[]>([]);
+  const [future, forward] = useState<Snapshot[]>([]);
+  const [savedAt, stamp] = useState(0);
+  const [failed, fail] = useState(() => recoveries.has(storageKey));
+  const [conflict, reportConflict] = useState(false);
+  const [confirm, ask] = useState<"clear" | "replace" | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const [preview, move] = useState<Point[]>();
+  const [help, showHelp] = useState(false);
+  const revision = useRef(0);
+  const canvas = useRef<HTMLButtonElement>(null);
+  const stroke = useRef<{ pointer: number; point: Point } | null>(null);
+  const [sizes, setSizes] = useSetting("drawing-sizes", defaults);
+  const [inks, setInks] = useSetting("drawing-colors", [
+    "#ffffff",
+    "#ffffff",
+    "#29cfff",
+    "#ff4549",
+  ]);
+  const editing =
+    tool === MOUSE || (tool === ZONE && points[selected]?.tool === ZONE)
+      ? points[selected]
+      : undefined;
+  const brush = editing?.tool ?? tool;
+  const size =
+    editing?.size ??
+    (editing
+      ? brush === 0
+        ? 50
+        : defaults[brush]
+      : (sizes[brush] ?? defaults[brush]));
+  const [routeId, setRouteId] = useState<string>();
+  const activeRoute =
+    routeId && points.find((p) => p.tool === 1 && p.routeId === routeId);
+  const ink =
+    (brush === 1 ? (activeRoute || undefined)?.color : editing?.color) ??
+    (editing ? "#ffffff" : (inks[brush] ?? "#ffffff"));
+  const adjustable = [0, PEN, ZONE].includes(brush);
+  function configure(n: number, color: string) {
+    if (brush === 1) {
+      if (activeRoute)
+        commit({
+          points: points.map((p) =>
+            p.tool === 1 && p.routeId === routeId ? { ...p, color } : p,
+          ),
+          selected,
+        });
+    } else if (editing) {
+      commit({
+        points: points.map((p, i) =>
+          i === selected ? { ...p, size: n, color } : p,
+        ),
+        selected,
+      });
+      if (tool === MOUSE) return;
+    }
+    setSizes(defaults.map((v, i) => (i === brush ? n : (sizes[i] ?? v))));
+    setInks(
+      defaults.map((_, i) => (i === brush ? color : (inks[i] ?? "#ffffff"))),
+    );
+  }
+  const view = useForge(forgeSource ? maps[map] : "", canvas, (e) => {
+    if (stroke.current || drag.current) return true;
+    if (adjustable && (e.ctrlKey || e.metaKey)) {
+      const n = limitSize(
+        brush,
+        size - Math.sign(e.deltaY) * (brush === ZONE ? 5 : 1),
+      );
+      if (n !== size) configure(n, ink);
+      return true;
+    }
+    return e.ctrlKey || e.metaKey;
+  });
+  const [canvasWidth, setCanvasWidth] = useState(1000);
+  useLayoutEffect(() => {
+    const node = canvas.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setCanvasWidth(entry.contentRect.width),
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [!!initial]);
+  const space = useRef(false);
+  const touches = useRef(new Set<number>());
+  const pendingTap = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    function release() {
+      space.current = false;
+      canvas.current?.removeAttribute("data-pan");
+    }
+    function down(e: KeyboardEvent) {
+      if (
+        e.code !== "Space" ||
+        !canvas.current?.matches(":hover") ||
+        e.target instanceof HTMLInputElement
+      )
+        return;
+      e.preventDefault();
+      space.current = true;
+      canvas.current.dataset.pan = "true";
+    }
+    function up(e: KeyboardEvent) {
+      if (e.code === "Space") release();
+    }
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", release);
+    };
+  }, []);
+  const activeKey = useRef(storageKey);
+  useLayoutEffect(() => {
+    if (activeKey.current === storageKey) return;
+    activeKey.current = storageKey;
+    setRouteId(undefined);
+    revision.current++;
+    const data = readDraft(storageKey);
+    previous.current = recovery ? recovery.base : data?.raw;
+    load(data);
+    set({ points: recovery?.points ?? data?.points ?? [], selected: -1 });
+    remember([]);
+    forward([]);
+    stamp(0);
+    fail(!!recovery);
+    reportConflict(false);
+    drag.current = null;
+    stroke.current = null;
+    move(undefined);
+  }, [storageKey]);
+  const actions = [
+    t("Позиция", "Position"),
+    t("Маршрут", "Route"),
+    t("Зона", "Zone"),
+    t("Карандаш", "Pencil"),
+    t("Мышь", "Mouse"),
+  ];
+  const groups = [
+    t("Позиции", "Positions"),
+    t("Точки маршрута", "Waypoints"),
+    t("Зоны", "Zones"),
+    t("Штрихи", "Strokes"),
+  ];
+  const hints = [
+    t(
+      "Нажмите для установки метки. Ctrl + колесо меняет размер.",
+      "Click to place markers. Ctrl + scroll changes size.",
+    ),
+    t(
+      "Добавляйте точки маршрута. Esc завершает маршрут.",
+      "Add waypoints. Esc finishes the route.",
+    ),
+    t(
+      "Нажмите для установки зоны. Ctrl + колесо меняет диаметр.",
+      "Click to place a zone. Ctrl + scroll to resize.",
+    ),
+    t(
+      "Рисуйте с зажатой кнопкой мыши. Ctrl + колесо меняет толщину.",
+      "Drag to draw. Ctrl + scroll changes width.",
+    ),
+    t(
+      "Перетаскивайте карту или элементы. Колесо меняет масштаб.",
+      "Drag the map or items. Scroll to zoom.",
+    ),
+  ];
+  useEffect(() => {
+    onRisk(failed);
+  }, [failed, onRisk]);
+  useEffect(
+    () => () => {
+      revision.current++;
+    },
+    [],
+  );
+  function save(next: Point[], force = false) {
+    try {
+      if (!force && localStorage.getItem(storageKey) !== previous.current) {
+        reportConflict(true);
+        throw Error();
+      }
+      const raw = JSON.stringify(next);
+      localStorage.setItem(storageKey, raw);
+      stamp(Date.now());
+      previous.current = raw;
+      recoveries.delete(storageKey);
+      if (failed) notify(t("Черновик сохранён", "Draft saved"));
+      fail(false);
+      reportConflict(false);
+      return true;
+    } catch {
+      recoveries.set(storageKey, { points: next, base: previous.current });
+      fail(true);
+      notify(
+        t(
+          "Не удалось сохранить схему. Правки остаются в этой вкладке.",
+          "Save failed. Changes remain in this tab.",
+        ),
+        "error",
+      );
+      return false;
+    }
+  }
+  function apply(next: Snapshot) {
+    revision.current++;
+    set(next);
+    return save(next.points);
+  }
+  function commit(next: Snapshot, message?: string) {
+    const history = [...past.slice(-49), current];
+    remember(history);
+    forward([]);
+    const ok = apply(next);
+    const version = revision.current;
+    if (message && ok)
+      notify(message, "success", {
+        label: t("Отменить", "Undo"),
+        run: () => {
+          if (revision.current !== version) {
+            notify(
+              t("Используйте отмену в редакторе", "Use undo in the editor"),
+              "info",
+            );
+            return;
+          }
+          remember(history.slice(0, -1));
+          forward([next]);
+          apply(current);
+        },
+      });
+  }
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.key === "Escape" &&
+        tool === 1 &&
+        activeRoute &&
+        !confirm &&
+        !e.defaultPrevented
+      ) {
+        e.preventDefault();
+        setRouteId(undefined);
+        return;
+      }
+      if (
+        confirm ||
+        e.defaultPrevented ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.altKey ||
+        !(e.code === "KeyZ" || e.key.toLowerCase() === "z")
+      )
+        return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          e.target.matches("input,textarea,select"))
+      )
+        return;
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
+  function undo() {
+    if (!past.length) return;
+    remember(past.slice(0, -1));
+    forward([current, ...future]);
+    apply(past[past.length - 1]);
+  }
+  function redo() {
+    if (!future.length) return;
+    remember([...past, current]);
+    forward(future.slice(1));
+    apply(future[0]);
+  }
+  function remove() {
+    if (selected < 0) return;
+    commit(
+      { points: points.filter((_, i) => i !== selected), selected: -1 },
+      t("Элемент удалён", "Item deleted"),
+    );
+  }
+  function translate(event: React.PointerEvent<HTMLButtonElement>, item: Drag) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const clamp = (v: number) =>
+      forgeSource ? v : Math.min(985, Math.max(15, v));
+    return points.map((p, i) =>
+      i !== item.index
+        ? p
+        : {
+            ...p,
+            x: clamp(
+              item.original.x +
+                ((event.clientX - item.startX) * 1000) /
+                  view.scale /
+                  rect.width,
+            ),
+            y: clamp(
+              item.original.y +
+                ((event.clientY - item.startY) * 1000) /
+                  view.scale /
+                  rect.height,
+            ),
+          },
+    );
+  }
+  function add(x: number, y: number) {
+    if (tool === MOUSE) return;
+    const point: Point = { x, y, tool, size, color: ink };
+    if (tool === 1) {
+      point.routeId = activeRoute ? routeId : crypto.randomUUID();
+      setRouteId(point.routeId);
+    }
+    if (tool === PEN)
+      point.path = [
+        [0, 0],
+        [0, 0],
+      ];
+    commit({ points: [...points, point], selected: points.length });
+  }
+  function position(e: React.PointerEvent<HTMLButtonElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    return {
+      x: view.offsetX + ((e.clientX - r.left) * 1000) / r.width / view.scale,
+      y: view.offsetY + ((e.clientY - r.top) * 1000) / r.height / view.scale,
+    };
+  }
+  function extend(e: React.PointerEvent<HTMLButtonElement>) {
+    const line = stroke.current;
+    if (!line || line.pointer !== e.pointerId) return;
+    const { x, y } = position(e);
+    const p = line.point;
+    p.path!.push([x - p.x, (y - p.y) * (forgeSource ? 9 / 16 : 1)]);
+    move([...points, p]);
+  }
+  if (!initial)
+    return (
+      <div role="alert" className="empty">
+        <AlertCircle />
+        {t(
+          "Не удалось прочитать черновик. Проверьте доступ к хранилищу браузера.",
+          "Cannot open this draft. Check browser storage.",
+        )}
+        <button
+          className="more"
+          onClick={() => {
+            const data = readDraft(storageKey);
+            if (data) {
+              previous.current = recovery ? recovery.base : data.raw;
+              set({
+                points: recovery?.points ?? data.points,
+                selected: -1,
+              });
+              load(data);
+            } else
+              notify(t("Черновик недоступен", "Draft unavailable"), "error");
+          }}
+        >
+          {t("Повторить", "Retry")}
+        </button>
+      </div>
+    );
+  const displayed = preview ?? points;
+  return (
+    <div className="draft">
+      <div className="filters tools">
+        {[MOUSE, 0, 1, PEN, ZONE].map((i) => {
+          const Icon = icons[i];
+          return (
+            <button
+              key={i}
+              title={hints[i]}
+              aria-pressed={tool === i}
+              className={tool === i ? "btn" : "plain"}
+              onClick={() => {
+                pick(i);
+                set({ ...current, selected: -1 });
+              }}
+            >
+              <Icon />
+              <span>{actions[i]}</span>
+            </button>
+          );
+        })}
+        {forgeSource && (
+          <button
+            className="plain"
+            title={t("К спавну", "Reset view")}
+            onClick={view.reset}
+          >
+            <LocateFixed />
+            <span>{t("К спавну", "Reset view")}</span>
+          </button>
+        )}
+        <div className="historyButtons">
+          {[
+            {
+              Icon: Undo2,
+              label: t("Отменить", "Undo"),
+              run: undo,
+              disabled: !past.length,
+            },
+            {
+              Icon: Redo2,
+              label: t("Повторить", "Redo"),
+              run: redo,
+              disabled: !future.length,
+            },
+            {
+              Icon: Trash2,
+              label: t("Удалить выбранное", "Delete selected"),
+              run: remove,
+              disabled: selected < 0,
+            },
+          ].map(({ Icon, label, run, disabled }) => (
+            <button
+              className="plain"
+              key={label}
+              aria-label={label}
+              title={label}
+              onClick={run}
+              disabled={disabled}
+            >
+              <Icon />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mapZoom">
+        {tool === 1 && (
+          <button
+            type="button"
+            className="more"
+            disabled={!activeRoute}
+            onClick={() => setRouteId(undefined)}
+          >
+            {t("Завершить маршрут (Esc)", "Finish route (Esc)")}
+          </button>
+        )}
+        {adjustable || brush === 1 ? (
+          <Brush tool={brush} size={size} color={ink} change={configure} />
+        ) : (
+          <span className="toolHint">{hints[tool]}</span>
+        )}
+        {forgeSource && guides[maps[map]] && (
+          <button
+            type="button"
+            className="guideToggle"
+            aria-pressed={showGuide}
+            onClick={() => setShowGuide(!showGuide)}
+          >
+            {t("Названия позиций", "Callouts")}
+          </button>
+        )}
+      </div>
+      <div className={expanded ? "draftLayout mapExpanded" : "draftLayout"}>
+        <div>
+          <div className="mapViewport">
+            <button
+              className="plain mapExpand"
+              type="button"
+              aria-pressed={expanded}
+              aria-label={
+                expanded
+                  ? t("Уменьшить карту", "Reduce map")
+                  : t("Увеличить карту", "Enlarge map")
+              }
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+            </button>
+            <div className={forgeSource ? "forgeCanvas" : undefined}>
+              <button
+                ref={canvas}
+                data-mouse={tool === MOUSE}
+                className={locations[map] ? "canvas widescreen" : "canvas"}
+                aria-label={hints[tool]}
+                aria-describedby="drawing-tip"
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  const touch = e.pointerType === "touch" && forgeSource;
+                  if (touch) {
+                    touches.current.add(e.pointerId);
+                    if (touches.current.size > 1) {
+                      pendingTap.current = null;
+                      stroke.current = null;
+                      drag.current = null;
+                      move(undefined);
+                      view.begin(e, true);
+                      return;
+                    }
+                    if (tool !== MOUSE) view.begin(e);
+                  }
+                  if (
+                    forgeSource &&
+                    (space.current || e.button === 1 || e.button === 2)
+                  ) {
+                    e.preventDefault();
+                    view.begin(e);
+                    return;
+                  }
+                  if (e.button !== 0) return;
+                  if (tool !== MOUSE) {
+                    if (!e.isPrimary) return;
+                    const { x, y } = position(e);
+                    if (tool === PEN) {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      stroke.current = {
+                        pointer: e.pointerId,
+                        point: {
+                          x,
+                          y,
+                          tool,
+                          size,
+                          color: ink,
+                          path: [
+                            [0, 0],
+                            [0, 0],
+                          ],
+                        },
+                      };
+                      move([...points, stroke.current.point]);
+                    } else if (touch) pendingTap.current = { x, y };
+                    else add(x, y);
+                    return;
+                  }
+                  const target = (e.target as Element).closest("[data-index]");
+                  if (!target) {
+                    if (forgeSource && !drag.current) view.begin(e);
+                    if (selected >= 0) set({ ...current, selected: -1 });
+                    return;
+                  }
+                  if (!e.isPrimary) return;
+                  const index = Number(target.getAttribute("data-index"));
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  drag.current = {
+                    index,
+                    pointer: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    original: points[index],
+                  };
+                  set({ ...current, selected: index });
+                }}
+                onPointerMove={(e) => {
+                  if (
+                    touches.current.has(e.pointerId) &&
+                    touches.current.size === 1 &&
+                    tool !== MOUSE &&
+                    !stroke.current
+                  )
+                    return;
+                  const item = drag.current;
+                  if (stroke.current) return extend(e);
+                  if (item?.pointer === e.pointerId) move(translate(e, item));
+                  else if (forgeSource) view.pan(e);
+                }}
+                onPointerCancel={(e) => {
+                  touches.current.delete(e.pointerId);
+                  pendingTap.current = null;
+                  stroke.current = null;
+                  if (forgeSource) view.end(e);
+                  drag.current = null;
+                  move(undefined);
+                }}
+                onPointerUp={(e) => {
+                  if (touches.current.delete(e.pointerId) && tool !== MOUSE) {
+                    view.end(e);
+                    if (pendingTap.current) {
+                      add(pendingTap.current.x, pendingTap.current.y);
+                      pendingTap.current = null;
+                      return;
+                    }
+                  }
+                  if (stroke.current?.pointer === e.pointerId) {
+                    extend(e);
+                    commit({
+                      points: [...points, stroke.current.point],
+                      selected: points.length,
+                    });
+                    stroke.current = null;
+                    move(undefined);
+                    return;
+                  }
+                  if (!drag.current) {
+                    if (forgeSource) view.end(e);
+                    return;
+                  }
+                  if (e.button !== 0 || !e.isPrimary) return;
+                  const item = drag.current;
+                  drag.current = null;
+                  move(undefined);
+                  if (item) {
+                    if (
+                      Math.hypot(
+                        e.clientX - item.startX,
+                        e.clientY - item.startY,
+                      ) > 2
+                    )
+                      commit({
+                        points: translate(e, item),
+                        selected: item.index,
+                      });
+                    return;
+                  }
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0 && tool !== MOUSE)
+                    add(
+                      view.offsetX + 500 / view.scale,
+                      view.offsetY + 500 / view.scale,
+                    );
+                }}
+                onKeyDown={(e) => {
+                  if (selected < 0) return;
+                  if (e.key === "Delete") {
+                    remove();
+                    return;
+                  }
+                  if (
+                    ![
+                      "ArrowUp",
+                      "ArrowDown",
+                      "ArrowLeft",
+                      "ArrowRight",
+                    ].includes(e.key)
+                  )
+                    return;
+                  e.preventDefault();
+                  const delta = (e.shiftKey ? 30 : 5) / view.scale;
+                  const limit = (v: number) =>
+                    forgeSource ? v : Math.min(1000, Math.max(0, v));
+                  const next = points.map((p, i) =>
+                    i !== selected
+                      ? p
+                      : {
+                          ...p,
+                          x: limit(
+                            p.x +
+                              (e.key === "ArrowLeft"
+                                ? -delta
+                                : e.key === "ArrowRight"
+                                  ? delta
+                                  : 0),
+                          ),
+                          y: limit(
+                            p.y +
+                              (e.key === "ArrowUp"
+                                ? -delta
+                                : e.key === "ArrowDown"
+                                  ? delta
+                                  : 0),
+                          ),
+                        },
+                  );
+                  commit({ points: next, selected });
+                }}
+              >
+                {!forgeSource && <Scene id={map} original />}
+                <svg
+                  preserveAspectRatio="none"
+                  viewBox={view.viewBox}
+                  aria-hidden
+                >
+                  {forgeSource && <ArenaBackdrop name={maps[map]} />}
+                  {showGuide && forgeSource && (
+                    <Callouts name={maps[map]} scale={view.scale} />
+                  )}
+                  <Marks
+                    width={canvasWidth}
+                    points={displayed}
+                    wide={!!forgeSource}
+                    scale={view.scale}
+                    selected={selected}
+                    interactive={tool === MOUSE}
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p className="hint" id="drawing-tip">
+            {forgeSource &&
+              t(
+                "Колесо — масштаб · ПКМ или пробел + ЛКМ — перемещение · На телефоне — два пальца",
+                "Scroll to zoom · Right-drag or Space + drag to pan · Two fingers on touchscreens",
+              )}
+            {adjustable &&
+              t(" · Ctrl + колесо — размер", " · Ctrl + scroll to resize")}
+          </p>
+        </div>
+        <div className="layers">
+          <h3>
+            {t("Элементы", "Items")} · {points.length}
+          </h3>
+          {!points.length && (
+            <p>
+              {t(
+                "Добавьте первую метку на карту.",
+                "Place the first marker on the map.",
+              )}
+            </p>
+          )}
+          <div>
+            {groups.map((label, k) => {
+              const ids = points.flatMap((p, i) => (p.tool === k ? [i] : []));
+              if (!ids.length) return null;
+              const Icon = icons[k];
+              return (
+                <button
+                  key={k}
+                  className="plain"
+                  title={t("Выбрать следующий элемент", "Select next item")}
+                  aria-pressed={ids.includes(selected)}
+                  onClick={() => {
+                    const i = ids[(ids.indexOf(selected) + 1) % ids.length];
+                    pick(MOUSE);
+                    set({ ...current, selected: i });
+                    if (forgeSource) view.center(points[i]);
+                    canvas.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <Icon />
+                  {label}
+                  <b>{ids.length}</b>
+                </button>
+              );
+            })}
+          </div>
+          {points.length > 0 && (
+            <button className="more" onClick={() => ask("clear")}>
+              <Trash2 />
+              {t("Очистить этап", "Clear phase")}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="saveRow">
+        <div role="status" className={failed ? "fieldError" : "saved"}>
+          {failed ? (
+            <>
+              <AlertCircle />
+              {conflict
+                ? t(
+                    "Черновик изменился в другой вкладке",
+                    "Draft changed in another tab",
+                  )
+                : t("Не сохранено", "Unsaved")}
+            </>
+          ) : preview ? (
+            <>
+              <Spinner />
+              {tool === PEN
+                ? t("Рисование…", "Drawing…")
+                : t("Перемещение…", "Moving…")}
+            </>
+          ) : (
+            <>
+              <Check key={savedAt} />
+              {savedAt
+                ? t("Сохранено", "Saved") +
+                  " · " +
+                  new Date(savedAt).toLocaleTimeString("ru-RU", {
+                    timeZone: "Europe/Moscow",
+                  }) +
+                  " " +
+                  t("МСК", "MSK")
+                : t("Автосохранение в браузере", "Browser autosave")}
+            </>
+          )}
+        </div>
+        {failed && (
+          <button
+            className="more"
+            onClick={() => (conflict ? ask("replace") : save(points))}
+          >
+            {conflict ? t("Заменить", "Overwrite") : t("Повторить", "Retry")}
+          </button>
+        )}
+        <button
+          className="more"
+          aria-expanded={help}
+          onClick={() => showHelp(!help)}
+        >
+          <HelpCircle />
+          {t("Как редактировать", "Editing help")}
+        </button>
+      </div>
+      {help && (
+        <p className="instructions">
+          {t(
+            "Выберите инструмент и нажмите на карту. В режиме «Мышь» можно двигать карту и элементы. Нажатие на группу выбирает следующий элемент. С клавиатуры выберите элемент в списке и двигайте стрелками. Delete удаляет, Ctrl+Z отменяет правку.",
+            "Choose a tool and click the map. In mouse mode drag the map or items. Click a group to cycle through items. Select an item from the list and use arrow keys to move it. Delete removes it, Ctrl+Z undoes an edit.",
+          )}
+        </p>
+      )}
+      {confirm && (
+        <Confirm
+          title={
+            confirm === "clear"
+              ? t("Очистить этап?", "Clear phase?")
+              : t("Заменить черновик?", "Replace draft?")
+          }
+          message={
+            confirm === "clear"
+              ? t(
+                  "Все элементы текущего этапа будут удалены.",
+                  "All items in this phase will be removed.",
+                )
+              : t(
+                  "Сохранённая в другой вкладке версия будет заменена текущей.",
+                  "The current version will replace the other tab’s changes.",
+                )
+          }
+          accept={
+            confirm === "clear"
+              ? t("Очистить", "Clear")
+              : t("Заменить", "Replace")
+          }
+          cancel={t("Отмена", "Cancel")}
+          onClose={(yes) => {
+            ask(null);
+            if (!yes) return;
+            if (confirm === "clear")
+              commit(
+                { points: [], selected: -1 },
+                t("Этап очищен", "Phase cleared"),
+              );
+            else save(points, true);
+          }}
+        />
+      )}
+    </div>
+  );
+}

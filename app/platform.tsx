@@ -1,0 +1,505 @@
+"use client";
+import Comparison from "./comparison";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { ArrowRight, Swords, GitCompareArrows } from "lucide-react";
+import {
+  families,
+  leaderboard,
+  Kind,
+  matchList,
+  Match,
+  maps,
+  locations,
+  Row,
+  transfers,
+} from "../lib/demo";
+import { useSite } from "./shell";
+import { Account } from "./account";
+import { Scene, Empty, useSetting, useScrollMemory } from "./feedback";
+import Spotlight from "./spotlight";
+import { Sprite } from "./sprite";
+import { Boards, Family } from "./boards";
+import Editor from "./editor";
+export default function Platform({
+  section,
+  id,
+  season,
+}: {
+  section: string;
+  id?: number;
+  season: number;
+}) {
+  const { t, server } = useSite();
+  if (section === "players" || section === "families")
+    return id === undefined ? (
+      <Boards kind={section} />
+    ) : (
+      <Profile kind={section} id={id} season={season} />
+    );
+  if (section === "matches")
+    return id === undefined ? <Archive /> : <MatchPage match={matchList[id]} />;
+  if (section === "maps") return <Editor />;
+  if (section === "account") return <Account />;
+  if (section === "faq") return <Faq />;
+  if (section === "transfers")
+    return (
+      <section className="card padded">
+        <h1>{t("Трансферы", "Transfers")}</h1>
+        {server && !transfers.some((r) => r.server === server) && (
+          <Empty
+            title={t(
+              "На этом сервере пока нет трансферов",
+              "No transfers on this server yet",
+            )}
+          />
+        )}
+        {transfers
+          .filter((r) => !server || r.server === server)
+          .map((p) => (
+            <div className="transfer" key={p.id}>
+              <Link className="identity" href={"/players/" + p.id}>
+                <Sprite id={p.id} />
+                {p.name}
+              </Link>
+              {p.from === null ? <span>—</span> : <Family id={p.from} />}
+              <ArrowRight size={16} />
+              <Family id={p.family} season={season} />
+              <span>
+                {p.server} · {p.date}
+              </span>
+            </div>
+          ))}
+      </section>
+    );
+  return (
+    <>
+      <Spotlight />
+      <div className="leaders">
+        <Boards compact kind="players" />
+        <Boards compact kind="families" />
+      </div>
+      <Archive home />
+    </>
+  );
+}
+
+function Archive({
+  home = false,
+  history,
+  heading,
+}: {
+  home?: boolean;
+  history?: Match[];
+  heading?: string;
+}) {
+  const { server, t } = useSite();
+  const [limit, setLimit] = useSetting("archive-limit", 9, true);
+  useScrollMemory("matches", !home && !history);
+  const rows =
+    history || matchList.filter((m) => !server || m.server === server);
+  return (
+    <section className="archive">
+      <div className="cap">
+        <h2>
+          <Swords />
+          {heading ??
+            (home
+              ? t("Последние ВЗП", "Recent matches")
+              : t("Архив ВЗП", "Match archive"))}
+        </h2>
+        {home && (
+          <Link className="more" href="/matches">
+            {t("Все матчи", "All matches")}
+            <ArrowRight />
+          </Link>
+        )}
+      </div>
+      {!rows.length && (
+        <Empty
+          title={
+            history
+              ? t("Это первая встреча", "First encounter")
+              : t("Завершённых матчей пока нет", "No finished matches yet")
+          }
+        />
+      )}
+      <div className="grid">
+        {rows.slice(0, home ? 3 : limit).map((m) => (
+          <Link href={"/matches/" + m.id} key={m.id} className="card match">
+            <div className="photo">
+              <Scene id={m.map} />
+              <b className="mapTitle">{maps[m.map]}</b>
+              <small className="sizeMark">
+                {locations[m.map].large ? "L" : "S"}
+              </small>
+              <span>
+                {m.server} · {m.date}
+              </span>
+            </div>
+            <div className="versus">
+              <div>
+                {families[m.a]}
+                <small
+                  className={m.a === m.winner ? "resultWin" : "resultLoss"}
+                >
+                  {m.a === m.winner
+                    ? t("Победа", "Win")
+                    : t("Поражение", "Loss")}
+                </small>
+              </div>
+              <strong>
+                <span className={m.a === m.winner ? "resultWin" : "resultLoss"}>
+                  {m.score[0]}
+                </span>{" "}
+                :{" "}
+                <span className={m.b === m.winner ? "resultWin" : "resultLoss"}>
+                  {m.score[1]}
+                </span>
+              </strong>
+              <div>
+                {families[m.b]}
+                <small
+                  className={m.b === m.winner ? "resultWin" : "resultLoss"}
+                >
+                  {m.b === m.winner
+                    ? t("Победа", "Win")
+                    : t("Поражение", "Loss")}
+                </small>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+      {!home && limit < rows.length && (
+        <div className="archiveProgress">
+          <span role="status">
+            {limit} / {rows.length}
+          </span>
+          <progress
+            value={limit}
+            max={rows.length}
+            aria-label={t("Показано матчей", "Visible matches")}
+          />
+          <button className="btn load" onClick={() => setLimit(limit + 9)}>
+            {t("Ещё матчи", "More matches")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+function MatchPage({ match: m }: { match: Match }) {
+  const { t } = useSite();
+  const mvp = m.lineup.reduce((best, p) => (p.kills > best.kills ? p : best));
+  return (
+    <>
+      <section className="card padded">
+        <p>
+          {m.date} · {m.server} · {maps[m.map]} ·{" "}
+          {locations[m.map].large ? t("Большая", "Large") : t("Малая", "Small")}
+        </p>
+        <h1 className="versus">
+          <Family id={m.a} season={m.season} />
+          <span>
+            <span className={m.a === m.winner ? "resultWin" : "resultLoss"}>
+              {m.score[0]}
+            </span>
+            {" : "}
+            <span className={m.b === m.winner ? "resultWin" : "resultLoss"}>
+              {m.score[1]}
+            </span>
+          </span>
+          <Family id={m.b} season={m.season} />
+        </h1>
+        <p>
+          <span className="resultWin">
+            {t("Победа", "Winner")} · {families[m.winner]}
+          </span>
+          　 MVP · {mvp.name}
+        </p>
+      </section>
+      <div className="pair">
+        {[m.a, m.b].map((id) => (
+          <section className="card padded" key={id}>
+            <h2>
+              <Family id={id} />
+            </h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t("Игрок", "Player")}</th>
+                  <th>K / D</th>
+                  <th>{t("Урон", "Damage")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.lineup
+                  .filter((p) => p.family === id)
+                  .map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <Link href={"/players/" + p.id + "?season=" + m.season}>
+                          {p.name}
+                        </Link>
+                      </td>
+                      <td>
+                        {p.kills} / {p.deaths}
+                      </td>
+                      <td>{p.damage}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
+      <Archive
+        heading={t("Очные встречи", "Head-to-head")}
+        history={matchList.filter(
+          (r) => r.a === m.a && r.b === m.b && r.id > m.id,
+        )}
+      />
+    </>
+  );
+}
+function Stats({ row, player }: { row: Row; player: boolean }) {
+  const { t } = useSite();
+  const values = player
+    ? {
+        "Season Rating": row.rating,
+        "Season LCR": row.lcr.toFixed(2),
+        "Global Rating": row.global,
+        "K/D": row.kd.toFixed(2),
+        [t("Урон", "Damage")]: row.damage,
+        [t("Смерти", "Deaths")]: row.deaths,
+      }
+    : { "Family Rating": row.rating };
+  return (
+    <>
+      <dl>
+        {Object.entries({
+          ...values,
+          [t("Убийства", "Kills")]: row.kills,
+          WR: row.wr + "% · " + row.wins + "/" + row.history.length,
+        }).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3>{t("Винрейт по картам", "Win rate by map")}</h3>
+      {maps.map((map, i) => {
+        const games = row.history.filter((m) => m.map === i);
+        if (!games.length) return null;
+        const wins = games.filter((m) => m.winner === row.family).length;
+        return (
+          <div className="rate" key={i}>
+            <span>
+              {map} · {locations[i].large ? "L" : "S"}
+            </span>
+            <progress max={games.length} value={wins} />
+            <b>{Math.round((100 * wins) / games.length)}%</b>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+function Profile({
+  id,
+  kind,
+  season,
+}: {
+  id: number;
+  kind: Kind;
+  season: number;
+}) {
+  const { t } = useSite();
+  const list = leaderboard(kind, season);
+  const p = list.find((r) => r.id === id)!;
+  const player = kind === "players";
+  const modal = useRef<HTMLDialogElement>(null);
+  const others = list.filter((r) => r.id !== id);
+  const [showCompare, setShowCompare] = useState(false);
+  const [tab, selectTab] = useState("overview");
+  const tabs = [
+    ["overview", t("Обзор", "Overview")],
+    ["matches", t("Матчи", "Matches")],
+    ...(!player ? [["team", t("Состав", "Roster")]] : []),
+    ["seasons", t("Сезоны", "Seasons")],
+  ];
+  return (
+    <>
+      <section className="card profileHead">
+        <div className="cap">
+          <div className="profileTitle">
+            {player && <Sprite id={id} />}
+            <div>
+              <div className="eyebrow">
+                {player ? t("Игрок", "Player") : t("Семья", "Family")} ·{" "}
+                {t("Сезон", "Season")} {season}
+              </div>
+              <h1>{p.name}</h1>
+            </div>
+          </div>
+          <button
+            className="btn"
+            title={t(
+              "Сравнение доступно для всех серверов",
+              "Compare across all servers",
+            )}
+            onClick={() => {
+              setShowCompare(true);
+              modal.current?.showModal();
+            }}
+          >
+            <GitCompareArrows />
+            {t("Сравнить", "Compare")}
+          </button>
+        </div>
+        <div className="rankTags">
+          <span className="serverTag">{p.server}</span>
+          {player && <Family id={p.family} season={season} />}
+          <span>
+            <b>#{p.local}</b> {t("на сервере", "on server")}
+          </span>
+          <span>
+            <b>#{p.place}</b> {t("на проекте", "globally")}
+          </span>
+        </div>
+      </section>
+      <div className="profileTabs">
+        {tabs.map(([key, label]) => (
+          <button
+            key={key}
+            className="plain"
+            aria-pressed={key === tab}
+            onClick={() => selectTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "overview" && (
+        <section className="card padded profileStats">
+          <Stats row={p} player={player} />
+        </section>
+      )}
+      {tab === "seasons" && (
+        <section className="card padded seasons">
+          <h2>{t("Сезоны", "Seasons")}</h2>
+          {[1].map((n) => {
+            const seasonRow = leaderboard(kind, n).find((r) => r.id === id)!;
+            return (
+              <Link
+                key={n}
+                aria-current={season === n ? "page" : undefined}
+                href={"/" + kind + "/" + id + "?season=" + n}
+              >
+                <span>
+                  {t("Сезон", "Season")} {n}
+                </span>
+                <span>#{seasonRow.place}</span>
+                <b>
+                  {player ? "Season Rating" : "Family Rating"} ·{" "}
+                  {seasonRow.rating}
+                </b>
+              </Link>
+            );
+          })}
+        </section>
+      )}
+      {tab === "team" && !player && (
+        <Boards kind="players" roster={id} initialSeason={season} />
+      )}
+      {(tab === "matches" || tab === "overview") && (
+        <Archive
+          history={
+            tab === "matches" || player ? p.history : p.history.slice(0, 5)
+          }
+        />
+      )}
+      <dialog
+        className="duel"
+        ref={modal}
+        aria-label={t("Сравнение", "Compare")}
+        onClose={() => setShowCompare(false)}
+      >
+        {showCompare && (
+          <Comparison
+            left={p}
+            others={others}
+            player={player}
+            season={season}
+            close={() => modal.current?.close()}
+          />
+        )}
+      </dialog>
+    </>
+  );
+}
+function Faq() {
+  const { t } = useSite();
+  return (
+    <section className="card padded">
+      <h1>FAQ</h1>
+      {[
+        [
+          t("Почему оценки помечены DEMO?", "Why DEMO?"),
+          t(
+            "Значения тестовые. Официальные формулы ещё не утверждены.",
+            "All scores are samples. Official formulas are pending approval.",
+          ),
+        ],
+        [
+          t("Когда начинается сезон?", "When does the season start?"),
+          t(
+            "В первый четверг месяца в 07:00 МСК. Завершается в последний день месяца в 23:59:59 МСК.",
+            "On the first Thursday at 07:00 Moscow time. It ends at 23:59:59 on the last day of the month.",
+          ),
+        ],
+        [
+          t(
+            "Как сравнить игроков или семьи?",
+            "How can I compare players or families?",
+          ),
+          t(
+            "Откройте профиль и нажмите «Сравнить». Для выбора доступны все серверы.",
+            "Open a profile and select Compare. All servers are available.",
+          ),
+        ],
+        [
+          t(
+            "Как посмотреть матчи одного сервера?",
+            "How can I filter matches?",
+          ),
+          t(
+            "Выберите сервер в верхнем меню. На главной топы остаются глобальными.",
+            "Select a server in the header. Home leaderboards stay global.",
+          ),
+        ],
+        [
+          "MAPS",
+          t(
+            "Создайте локальную схему атаки или боя. Черновики сохраняются в этом браузере.",
+            "Draft attack and battle plans locally in this browser.",
+          ),
+        ],
+        [
+          t("Как работает кабинет?", "How does my account work?"),
+          t(
+            "Для входа в DEMO используйте тестовую почту и пароль. Игровые профили существуют отдельно.",
+            "Use a test email and password. Player profiles are independent.",
+          ),
+        ],
+      ].map(([q, a]) => (
+        <details key={q}>
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))}
+    </section>
+  );
+}

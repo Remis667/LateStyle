@@ -1,0 +1,327 @@
+dialog.duel {
+  padding: 0;
+  width: min(700px, 96vw);
+  max-height: 90dvh;
+  overflow: auto;
+  background: #181818;
+  border: 1px solid #393939;
+  overscroll-behavior: contain;
+  color: #fff;
+  scrollbar-width: thin;
+}
+body:has(.duel[open]) {
+  overflow: hidden;
+}
+.duelHead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #181818;
+}
+.duelBar,
+.duelFind,
+.duelMenu [role="option"],
+.duel summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.duelBar {
+  padding: 10px 14px 10px 22px;
+}
+.duelBar strong {
+  margin-right: auto;
+  font-size: 16px;
+}
+.duel small {
+  display: block;
+  color: #b3b3b3;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.duelBar .plain {
+  width: 40px;
+  padding: 0;
+}
+.duelFind {
+  position: relative;
+  background: #242424;
+  border: 1px solid #393939;
+  border-radius: 10px;
+  padding: 0 12px;
+  width: 43%;
+  color: #bbb;
+}
+.duelFind:focus-within {
+  border-color: #aaa;
+}
+.duelFind input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  color: white;
+  border: 0;
+  outline: none;
+  height: 38px;
+  font: inherit;
+  font-size: 14px;
+}
+.duelMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(330px, 90vw);
+  border: 1px solid #444;
+  border-radius: 12px;
+  background: #202020;
+  box-shadow: 0 14px 44px #000b;
+  padding: 6px;
+  max-height: min(320px, 47dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 4;
+  font-size: 14px;
+}
+.duelMenu [role="option"] {
+  color: #fff;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.duelMenu .cursor,
+.duelMenu [role="option"]:hover {
+  background: #333;
+}
+.duelMenu p {
+  padding: 14px;
+}
+.duel mark,
+.board mark {
+  color: #151515;
+  background: #f2dfa9;
+  border-radius: 2px;
+}
+.duelFaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: relative;
+  background:
+    url(/duel-left.svg) left bottom/auto 100% no-repeat,
+    url(/duel-right.svg) right bottom/auto 100% no-repeat,
+    linear-gradient(105deg, #777, #262626 24%, #1d1d1d 50%, #262626 76%, #777);
+  min-height: 110px;
+  align-items: center;
+  text-align: center;
+  border-block: 1px solid #444;
+}
+.duelFaces > div {
+  padding: 10px 20px 10px 90px;
+}
+.duelFaces > div + div {
+  padding: 10px 90px 10px 20px;
+}
+.duelFaces b,
+.duelFaces em {
+  font-size: clamp(16px, 3vw, 22px);
+  font-weight: 880;
+  letter-spacing: -0.05em;
+  display: block;
+  transform: skew(-8deg);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.duelFaces em {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  font-size: 16px;
+  color: #999;
+}
+.duelFaces small {
+  margin-top: 5px;
+}
+.duelBody {
+  padding: 0 20px 8px;
+}
+.duel details {
+  margin: 0;
+  padding: 0;
+  border-top: none;
+  border-bottom: 1px solid #333;
+  padding-bottom: 0;
+}
+.duel details:last-child {
+  border: 0;
+}
+.duel details[open] {
+  padding-bottom: 8px;
+}
+.duel summary {
+  cursor: pointer;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  list-style: none;
+}
+.duel summary svg {
+  width: 16px;
+  color: #aaa;
+}
+.duel details[open] svg {
+  transform: rotate(180deg);
+}
+.duelRow {
+  display: grid;
+  grid-template-columns: 1fr minmax(124px, 34%) 1fr;
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+  color: #bbb;
+  min-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.duelRow:nth-child(even) {
+  background: #ffffff05;
+  border-radius: 6px;
+}
+.duelRow b {
+  font-size: 15px;
+  color: #bfbfbf;
+  line-height: 28px;
+}
+.duelRow .ahead {
+  color: #fff;
+  background: linear-gradient(90deg, #ffffff13, transparent);
+  border-left: 2px solid #eee;
+  border-radius: 4px;
+}
+.duelRow .ahead:last-child {
+  background: linear-gradient(-90deg, #ffffff13, transparent);
+  border-left: none;
+  border-right: 2px solid #eee;
+}
+.matchSkeleton {
+  padding: 10px;
+}
+.matchSkeleton div {
+  height: 30px;
+  margin: 6px;
+  background: linear-gradient(100deg, #262626 20%, #393939, #262626 80%) 0
+    0/200% 100%;
+  border-radius: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .matchSkeleton div {
+    animation: searchPulse 1s linear infinite;
+  }
+}
+@keyframes searchPulse {
+  to {
+    background-position: 200% 0;
+  }
+}
+@media (max-width: 600px) {
+  .duelBar {
+    padding: 8px;
+    gap: 5px;
+  }
+  .duelBar strong {
+    font-size: 13px;
+  }
+  .duelFind {
+    width: 49%;
+    position: static;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .duelMenu {
+    top: 54px;
+    right: 2%;
+    width: 96%;
+  }
+  .duelFind input {
+    font-size: 12px;
+  }
+  .duelFaces {
+    background-size:
+      74px auto,
+      74px auto,
+      100% 100%;
+    background-position:
+      left -14px bottom,
+      right -14px bottom,
+      center;
+    min-height: 98px;
+  }
+  .duelFaces > div {
+    padding: 8px 15px 8px 42px;
+  }
+  .duelFaces > div + div {
+    padding: 8px 42px 8px 15px;
+  }
+  .duelFaces small {
+    font-size: 10px;
+    color: #eee;
+  }
+  .duelFaces > div {
+    text-shadow: 0 1px 5px #000;
+  }
+  .duelBody {
+    padding-inline: 10px;
+  }
+  .duelRow {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .duelFaces b {
+    font-size: 14px;
+  }
+  .duelFaces small {
+    font-size: 10px;
+  }
+  .duelFaces {
+    background-size:
+      61px auto,
+      61px auto,
+      100% 100%;
+  }
+  .duelFaces > div {
+    padding-left: 31px;
+  }
+  .duelFaces > div + div {
+    padding-right: 31px;
+  }
+}
+.duelName {
+  color: inherit;
+  background: transparent;
+  padding: 4px 0;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.duelName svg {
+  display: inline;
+  vertical-align: middle;
+  opacity: 0.65;
+}
+.duelName:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.duelRow .duelDelta {
+  display: inline-block;
+  margin-inline-start: 5px;
+  font-size: 11px;
+  color: #eddfa9;
+  font-weight: 650;
+}
+.duelFormula p {
+  font-size: 13px;
+  color: #bbb;
+  margin: 0 0 7px;
+}

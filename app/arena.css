@@ -1,0 +1,847 @@
+.population,
+.barTitle,
+.seasonTitle,
+.seasonTitle div,
+.spotAction,
+.star,
+.spotKicker,
+.spotKicker span,
+.slideControls,
+.podiumTitle,
+.profileTitle,
+.profileTabs,
+.rankTags {
+  display: flex;
+  align-items: center;
+}
+.population {
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 21px 16px 6px;
+  font-size: 13px;
+  font-weight: 580;
+  white-space: nowrap;
+  color: var(--sub);
+}
+.population i {
+  width: 7px;
+  height: 7px;
+}
+.btn,
+.server,
+.search,
+input,
+select {
+  border-radius: 7px;
+}
+.btn {
+  font-weight: 700;
+}
+.login {
+  transform: skew(-5deg);
+}
+.bar .server {
+  margin-right: 8px;
+}
+main {
+  padding-top: 21px;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: 0.005em;
+  font-weight: 620;
+}
+h2,
+.seasonTitle h1,
+.eyebrow,
+.spotKicker,
+.spotStats,
+.podiumTitle b,
+.profileTitle h1 {
+  text-transform: uppercase;
+}
+h2 {
+  font-size: 21px;
+}
+.seasonTitle {
+  margin-bottom: 17px;
+  gap: 17px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.seasonTitle h1 {
+  font-size: 26px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.seasonTitle h1 span,
+.rankTags b {
+  color: var(--accent);
+}
+.seasonTitle > span {
+  border-left: 1px solid var(--line);
+  padding-left: 17px;
+}
+.seasonTitle div {
+  margin-left: auto;
+  gap: 10px;
+  font: 600 13px var(--digits);
+}
+/* Season showcase */
+.spotlight {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #120e0d;
+  color: white;
+}
+.poster,
+.spotlight:before,
+.spotlight:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -3;
+  object-fit: cover;
+  object-position: 65% 48%;
+}
+.poster {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.poster.active {
+  opacity: 1;
+}
+.spotlight:before,
+.spotlight:after {
+  content: "";
+  z-index: -2;
+  background:
+    linear-gradient(90deg, #0d0c10e8, #0d0c1099 31%, transparent 60%),
+    linear-gradient(0deg, #0b090983, transparent 32%);
+}
+.spotlight:after {
+  background: repeating-linear-gradient(
+    116deg,
+    #ffffff06 0 1px,
+    transparent 1px 12px
+  );
+  mask-image: linear-gradient(90deg, #000, transparent 65%);
+  z-index: -1;
+}
+.spotContent {
+  padding: clamp(24px, 2.3vw, 40px) 3.6%;
+}
+.spotKicker,
+.eyebrow {
+  gap: 9px;
+  color: #ff9b50;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+.spotKicker span {
+  gap: 7px;
+  margin-left: 8px;
+  border-left: 1px solid #ffffff42;
+  padding-left: 17px;
+  color: #dddde4;
+  text-transform: none;
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 550;
+}
+.spotContent h2 {
+  font: 700 clamp(56px, 5vw, 84px)/1.1 var(--heading);
+  letter-spacing: -0.025em;
+  margin: 10px 0 22px;
+  transform: skew(-7deg);
+  width: fit-content;
+}
+.spotStats {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #cac8cd;
+  font-weight: 600;
+}
+.spotStats > div + div {
+  padding-left: 24px;
+  margin-left: 24px;
+  border-left: 1px solid #ffffff2b;
+}
+.spotStats b {
+  display: block;
+  font: 700 26px/1.1 var(--digits);
+  letter-spacing: -0.04em;
+  margin-bottom: 3px;
+  color: white;
+}
+.spotStats > div:first-child b {
+  color: #ff913c;
+}
+.spotStats > div:last-child b {
+  color: #55df9f;
+}
+.spotAction {
+  margin-top: 25px;
+  gap: 25px;
+}
+.spotAction .btn {
+  background: #ff852c;
+  min-height: 44px;
+  gap: 14px;
+}
+.spotAction .btn:hover {
+  background: #ffa25f;
+}
+.star {
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.star:hover {
+  color: #ff943d;
+}
+.star small {
+  display: block;
+  font-size: 11px;
+  color: #c6c4c7;
+  letter-spacing: 0;
+  font-weight: 530;
+}
+.star .sprite {
+  width: 39px;
+  border: 1px solid #ffffff66;
+}
+.slideControls {
+  position: absolute;
+  right: 22px;
+  bottom: 21px;
+  border-radius: 8px;
+  background: #0d0d11d9;
+  border: 1px solid #ffffff2b;
+  gap: 3px;
+  font: 700 13px var(--digits);
+}
+.slideControls button {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+}
+.slideControls button:hover {
+  color: #ff8a30;
+}
+.slideControls svg {
+  width: 18px;
+}
+.slideControls em {
+  color: #bbb9bf;
+  font-style: normal;
+}
+/* Rankings */
+.leaders {
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: 20px;
+  margin: 24px 0 28px;
+}
+.board {
+  padding: 0 17px 6px;
+}
+.board .cap {
+  padding: 16px 3px;
+}
+.cap h2 {
+  gap: 10px;
+}
+.cap h2 > svg {
+  width: 20px;
+}
+.board th {
+  font: 600 11px var(--digits);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+.board :is(th, td) {
+  padding: 0 8px;
+}
+.board td {
+  height: 51px;
+  font-size: 13px;
+}
+.board td.rating,
+.board td.lcr,
+.board .win {
+  font: 700 15px var(--digits);
+}
+.board td.rating {
+  padding-top: 4px;
+}
+.board :is(th, td):first-child {
+  width: 38px;
+}
+.board :is(th, td):last-child {
+  padding-right: 10px;
+}
+.board .place {
+  font-family: var(--digits);
+  border-radius: 4px;
+  font-weight: 700;
+  width: 24px;
+  height: 23px;
+}
+.p1 {
+  background: #ffcc67;
+  color: #402400;
+}
+.p2 {
+  background: #c0c7d5;
+  color: #232936;
+}
+.p3 {
+  background: #d28d5b;
+  color: #361a05;
+}
+.scoreTrack {
+  display: block;
+  margin: 4px 0 0 auto;
+  width: 76%;
+  max-width: 85px;
+  min-width: 38px;
+  background: var(--line);
+  height: 2px;
+}
+.scoreTrack span {
+  display: block;
+  height: 100%;
+  background: var(--action);
+}
+.serverTag {
+  background: var(--tint);
+  border: 1px solid var(--line);
+  padding: 4px 7px;
+  font: 600 12px var(--digits);
+  color: var(--sub);
+  border-radius: 5px;
+}
+.win {
+  color: var(--positive);
+}
+.sprite {
+  width: 32px;
+}
+.logo {
+  border-radius: 50%;
+  background-color: #fff;
+}
+.fam .logo {
+  border-radius: 50%;
+}
+.leaders .compact .fam {
+  display: none;
+}
+.leaders .players .identity small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sub);
+  letter-spacing: 0;
+}
+.leaders .players .identity small .serverText {
+  display: none;
+}
+.leaders .players .identity {
+  line-height: 1.4;
+}
+.podium {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr 1fr;
+  gap: 14px;
+  align-items: end;
+  margin: 4px 0 20px;
+}
+.podiumItem {
+  padding: 20px;
+  background: linear-gradient(140deg, #adadad09, transparent 65%), var(--tint);
+}
+.podiumItem:first-child {
+  grid-column: 2;
+  grid-row: 1;
+  padding-block: 28px;
+  background: linear-gradient(130deg, #adadad26, transparent 80%), var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.podiumItem:hover {
+  border-color: var(--accent);
+}
+.podiumRank {
+  font: 700 15px var(--digits);
+  color: var(--sub);
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.podiumItem:first-child .podiumRank {
+  color: var(--accent);
+}
+.podiumTitle {
+  gap: 12px;
+  margin: 13px 0 22px;
+}
+.podiumTitle .sprite {
+  width: 48px;
+}
+.podiumTitle b {
+  font: 600 23px/1.2 var(--heading);
+  overflow-wrap: anywhere;
+}
+.podiumTitle small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 520;
+  margin-top: 5px;
+}
+.podium .spotStats {
+  color: var(--sub);
+  font-size: 10px;
+  letter-spacing: 0.025em;
+  justify-content: space-between;
+}
+.podium .spotStats > div {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.podium .spotStats b {
+  font-size: 21px;
+  color: var(--ink);
+}
+.podium .spotStats > div:first-child b,
+.eyebrow {
+  color: var(--accent);
+}
+.podium .spotStats > div:last-child b {
+  color: var(--positive);
+}
+/* Profiles */
+.profileHead {
+  padding: 26px;
+  background: linear-gradient(118deg, #bdbdbd16, transparent 54%), var(--paper);
+}
+.profileTitle {
+  gap: 17px;
+}
+.profileTitle .sprite {
+  width: 72px;
+}
+.profileTitle h1 {
+  font-size: clamp(28px, 3vw, 46px);
+  line-height: 1.2;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.rankTags {
+  margin-top: 20px;
+  gap: 13px;
+  flex-wrap: wrap;
+  color: var(--sub);
+  font-size: 13px;
+}
+.rankTags b {
+  font: 700 16px var(--digits);
+}
+.rankTags .logo {
+  width: 22px;
+}
+.profileTabs {
+  margin: 17px 0;
+  gap: 6px;
+  overflow: auto;
+}
+.profileTabs .plain {
+  padding: 0 18px;
+  border: 1px solid transparent;
+}
+.profileTabs [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.profileStats {
+  margin-bottom: 24px;
+}
+dl {
+  padding: 0;
+  border: none;
+  gap: 10px;
+  margin: 0 0 24px;
+}
+dl > div {
+  background: var(--tint);
+  border-radius: 7px;
+  padding: 14px;
+  flex: auto;
+  box-shadow: inset 2px 0 var(--line);
+}
+dl > div:first-child {
+  color: var(--accent);
+  box-shadow: inset 2px 0;
+}
+dl > div:last-child {
+  color: var(--positive);
+  box-shadow: inset 2px 0;
+}
+dd {
+  font: 700 21px var(--digits);
+}
+.rate progress {
+  accent-color: var(--positive);
+}
+dialog dl {
+  margin-top: 18px;
+}
+.archive .photo {
+  font-family: var(--digits);
+}
+@media (max-width: 1180px) {
+  .leaders {
+    grid-template-columns: 1fr;
+  }
+  .leaders .compact .fam {
+    display: table-cell;
+  }
+  .leaders .players .identity small {
+    display: none;
+  }
+  .podiumTitle b {
+    font-size: 20px;
+  }
+  .podiumItem {
+    padding: 14px;
+  }
+}
+@media (max-width: 900px) {
+  .podium {
+    grid-template-columns: 1fr;
+  }
+  .podium .podiumItem {
+    grid-column: 1;
+    padding: 14px;
+    display: grid;
+    align-items: center;
+    grid-template-columns: 35px 1fr 1fr;
+    gap: 14px;
+  }
+  .podiumTitle {
+    margin: 0;
+  }
+  .podiumTitle .sprite {
+    width: 38px;
+  }
+  .podiumRank {
+    flex-direction: column;
+  }
+  .spotlight:before {
+    background: linear-gradient(
+      90deg,
+      #0e0c10ee,
+      #100c1199 42%,
+      transparent 90%
+    );
+  }
+}
+@media (max-width: 680px) {
+  .site {
+    --gutter: 14px;
+  }
+  .site .bar {
+    height: 108px;
+    align-items: flex-start;
+    padding-top: 9px;
+    gap: 6px;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .bar .actions {
+    gap: 4px;
+  }
+  .bar .server {
+    margin: 0;
+    left: var(--gutter);
+    right: var(--gutter);
+  }
+  .barTitle {
+    height: 42px;
+  }
+  .seasonTitle > span {
+    display: none;
+  }
+  .seasonTitle {
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .seasonTitle h1 {
+    font-size: 21px;
+  }
+  .seasonTitle div {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .spotContent {
+    padding: 110px 18px 20px;
+  }
+  .spotKicker {
+    font-size: 10px;
+  }
+  .spotContent h2 {
+    font-size: 42px;
+    margin: 9px 0 17px;
+  }
+  .poster {
+    object-position: 69% 30%;
+    height: 83%;
+  }
+  .spotlight:before {
+    background:
+      linear-gradient(0deg, #0a090c 17%, #0f0b0ebb 57%, transparent 83%),
+      linear-gradient(90deg, #0d090b66, transparent);
+  }
+  .spotAction {
+    margin-top: 20px;
+    gap: 14px;
+  }
+  .spotAction .btn {
+    font-size: 12px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .star {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .star small {
+    font-size: 10px;
+  }
+  .star .sprite {
+    width: 29px;
+  }
+  .spotStats b {
+    font-size: 21px;
+  }
+  .spotStats {
+    font-size: 10px;
+  }
+  .spotStats > div + div {
+    margin-left: 16px;
+    padding-left: 16px;
+  }
+  .slideControls {
+    right: 10px;
+    bottom: auto;
+    top: 10px;
+    gap: 0;
+    font-size: 11px;
+  }
+  .slideControls button {
+    width: 38px;
+    height: 38px;
+  }
+  .leaders {
+    gap: 16px;
+    margin: 18px 0 22px;
+  }
+  .board {
+    padding-inline: 10px;
+  }
+  .leaders .compact .fam {
+    display: none;
+  }
+  .leaders .compact .identity small,
+  .leaders .compact .identity .serverText {
+    display: inline;
+  }
+  .leaders .compact .identity small {
+    display: block;
+    color: var(--sub);
+    font:
+      500 10px/1.4 "Inter Variable",
+      sans-serif;
+    letter-spacing: 0;
+  }
+  .compact :is(th, td) {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .compact th {
+    font-size: 10px;
+  }
+  .compact :is(th, td):first-child {
+    width: 28px;
+  }
+  .board .cap h2 {
+    font-size: 18px;
+  }
+  .podium .podiumItem {
+    grid-template-columns: 25px 1fr 68px;
+    gap: 10px;
+  }
+  .podium .spotStats > div + div {
+    display: none;
+  }
+  .podium .spotStats {
+    text-align: right;
+    font-size: 9px;
+    justify-content: flex-end;
+  }
+  .podiumTitle {
+    gap: 8px;
+  }
+  .podiumTitle .sprite {
+    width: 32px;
+  }
+  .podiumTitle b {
+    font-size: 16px;
+  }
+  .profileHead {
+    padding: 18px;
+  }
+  .profileTitle .sprite {
+    width: 52px;
+  }
+  .profileHead .btn {
+    margin-top: 12px;
+  }
+  .profileTabs .plain {
+    padding: 0 11px;
+  }
+  .population {
+    font-size: 11px;
+  }
+  .bar nav.open a {
+    font-size: 13px;
+    padding: 0 7px;
+    gap: 8px;
+  }
+}
+@media (max-width: 390px) {
+  .site {
+    --gutter: 10px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .barTitle small {
+    padding: 2px 4px;
+    font-size: 9px;
+  }
+  .bar .actions {
+    gap: 2px;
+  }
+  .spotContent {
+    padding: 125px 13px 16px;
+  }
+  .spotAction {
+    gap: 10px;
+  }
+  .star .sprite {
+    display: none;
+  }
+  .board.compact {
+    padding-inline: 5px;
+  }
+  .compact td.rating,
+  .compact td.lcr,
+  .compact .win {
+    font-size: 12px;
+  }
+  .compact .identity {
+    font-size: 11px;
+  }
+  .compact :is(td, th) {
+    padding-inline: 2px;
+  }
+  .compact :is(td, th):last-child {
+    padding-right: 6px;
+  }
+  .podium .podiumItem {
+    padding: 9px;
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spotContent > div,
+  .profileStats,
+  .podiumItem {
+    animation: appear 0.23s ease-out;
+  }
+}
+@media (max-width: 355px) {
+  .bar .brand {
+    font-size: 15px;
+    gap: 3px;
+  }
+  .bar .brand img {
+    width: 27px;
+  }
+  .bar .lang {
+    margin-left: 0;
+  }
+  .bar .actions .login {
+    width: 34px;
+  }
+  .barTitle small {
+    padding: 2px 3px;
+  }
+  .bar .actions {
+    gap: 1px;
+  }
+  .bar .actions .plain {
+    min-width: 32px;
+  }
+  .site .bar {
+    gap: 3px;
+  }
+  .bar nav.open {
+    padding-inline: 9px;
+    gap: 3px;
+  }
+  .bar nav.open a,
+  .bar .population {
+    padding-inline: 6px;
+  }
+  .spotAction .btn {
+    padding: 0 9px;
+  }
+  .spotAction {
+    gap: 8px;
+  }
+  .profileTabs .plain {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 680px) {
+  .spotlight .poster {
+    object-fit: cover;
+  }
+  .spotKicker span {
+    margin-left: 2px;
+    padding-left: 10px;
+  }
+  .spotAction .star {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 681px) and (max-width: 830px) {
+  .spotContent h2 {
+    font-size: 48px;
+  }
+}
