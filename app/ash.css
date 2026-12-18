@@ -1937,3 +1937,23 @@ dialog {
     padding-inline: 8px;
   }
 }
+
+
+/* Give the tactics board the available screen width. */
+.site main.wrap.innerPage:has(.editor .draft) {
+  width: calc(100% - clamp(12px, 2vw, 40px));
+}
+.editor:has(.draft) {
+  padding-inline: clamp(6px, 1vw, 18px);
+}
+.editor .mapExpanded .mapViewport {
+  margin-inline: 0;
+}
+.canvas.legacyBoard {
+  background: radial-gradient(#ffffff26 1px, transparent 1px) 50% 50% / 20px 20px #15171c;
+}
+.canvas.legacyBoard .scene {
+  width: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
