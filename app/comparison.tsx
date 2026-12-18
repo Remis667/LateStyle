@@ -1,3 +1,4 @@
+import { Duels } from "./family-insights";
 import { useState, useRef, useId } from "react";
 import { ChevronDown, Search, X, Check } from "lucide-react";
 import { Row, seasons, leaderboard, locations, families } from "../lib/demo";
@@ -92,7 +93,16 @@ export default function Comparison({
       );
   }
   const [side, setSide] = useState<0 | 1>(1);
-  const [chosen, choose] = useState(others[0].id);
+  const [chosen, choose] = useState(() => {
+    if (!player) return others[0].id;
+    return (
+      others.find((r) =>
+        initial.history.some((m) =>
+          m.lineup.some((p) => p.id === r.id && p.family !== initial.family),
+        ),
+      )?.id ?? others[0].id
+    );
+  });
   const pool = player ? leaderboard("players", period) : [initial, ...others];
   const left = pool.find((r) => r.id === leftId)!;
   const right = pool.find((r) => r.id === chosen) ?? others[0];
@@ -306,6 +316,7 @@ export default function Comparison({
             {player && period ? "3 000" : "5 000"}
           </p>
         </details>
+        {player && <Duels left={left} right={right} />}
         <details open>
           <summary>
             {t("Основные показатели", "Overview")}
@@ -322,6 +333,9 @@ export default function Comparison({
             a={left.rating}
             b={right.rating}
           />
+          {!player && (
+            <Entry label="Global Rating" a={left.global} b={right.global} />
+          )}
           <Entry
             label={t("Победы", "Wins")}
             a={left.wins}

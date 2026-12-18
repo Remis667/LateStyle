@@ -44,10 +44,10 @@ export default function Ash() {
       ctx.clearRect(0, 0, w, h);
       x = reduced.matches ? 0 : x + (tx - x) * 0.09;
       y = reduced.matches ? 0 : y + (ty - y) * 0.09;
-      root.style.setProperty("--drift-x", x * 24 + "px");
+      root.style.setProperty("--drift-x", x * 56 + "px");
       root.style.setProperty(
         "--drift-y",
-        reduced.matches ? "0px" : y * 16 + Math.min(14, scrollY * 0.055) + "px",
+        reduced.matches ? "0px" : y * 36 + Math.min(14, scrollY * 0.055) + "px",
       );
       // Move the background itself, including the gutters outside the content.
       const light = ctx.createRadialGradient(
@@ -58,23 +58,32 @@ export default function Ash() {
         (y + 0.5) * h,
         Math.max(w * 0.52, 480),
       );
-      light.addColorStop(0, "#ffffff24");
-      light.addColorStop(0.45, "#ffffff0d");
+      light.addColorStop(0, "#ffffff32");
+      light.addColorStop(0.45, "#ffffff16");
       light.addColorStop(1, "#ffffff00");
       ctx.globalAlpha = 1;
       ctx.fillStyle = light;
       ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#ffffff0b";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const shift = (x * 102 + y * 64) % 62;
+      for (let i = -h - 80; i < w + 100; i += 62) {
+        ctx.moveTo(i + shift, h);
+        ctx.lineTo(i + h * 0.68 + shift, 0);
+      }
+      ctx.stroke();
       ctx.fillStyle = "#fff";
       const t = reduced.matches ? 0 : now / 1000;
       for (let i = 0; i < Math.min(motes.length, (w * h) / 1050); i++) {
         const p = motes[i],
           a = t * 0.62 + p.phase;
         const left =
-          (p.x * w + Math.sin(a) * 17 + (32 + p.z * 145) * x + w) % w;
+          (p.x * w + Math.sin(a) * 17 + (65 + p.z * 285) * x + w) % w;
         const top =
           (((p.y * h -
             t * (4 + 19 * p.z) +
-            (p.z + 0.22) * (y * 120 - (reduced.matches ? 0 : scrollY * 0.3))) %
+            (p.z + 0.22) * (y * 235 - (reduced.matches ? 0 : scrollY * 0.3))) %
             h) +
             h) %
           h;
@@ -82,7 +91,7 @@ export default function Ash() {
           dy = top - (y + 0.5) * h;
         const push =
           active && !reduced.matches
-            ? Math.max(0, 1 - Math.hypot(dx, dy) / 185) ** 2 * (0.6 + p.z)
+            ? Math.max(0, 1 - Math.hypot(dx, dy) / 270) ** 2 * (1.05 + p.z)
             : 0;
         ctx.globalAlpha = (0.34 + p.z * 0.65) * (0.68 + 0.32 * Math.sin(a * 2));
         ctx.beginPath();

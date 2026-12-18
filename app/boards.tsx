@@ -90,6 +90,7 @@ export function Boards({
           ["damage", t("Урон", "Damage")],
         ] as [keyof Row, string][])
       : ([
+          ["global", "Global Rating"],
           ["kd", "K/D"],
           ["kills", t("Убийства", "Kills")],
         ] as [keyof Row, string][])),
@@ -240,8 +241,10 @@ export function Boards({
                   {!players && compact && <th className="num">WR</th>}
                   {!compact && !players && (
                     <>
+                      <th>Global Rating</th>
                       <th>K/D</th>
                       <th>{t("Убийства", "Kills")}</th>
+                      <th>{t("Смерти", "Deaths")}</th>
                     </>
                   )}
                   {!compact && (
@@ -258,6 +261,9 @@ export function Boards({
                           </th>
                           <th>K/D</th>
                           <th>{t("Убийства", "Kills")}</th>
+                          {roster !== undefined && (
+                            <th>{t("Смерти", "Deaths")}</th>
+                          )}
                           <th>{t("Урон", "Damage")}</th>
                         </>
                       )}
@@ -321,8 +327,10 @@ export function Boards({
                     )}
                     {!compact && !players && (
                       <>
+                        <td>{r.global}</td>
                         <td>{r.kd.toFixed(2)}</td>
                         <td>{r.kills}</td>
+                        <td>{r.deaths}</td>
                       </>
                     )}
                     {!compact && (
@@ -332,6 +340,7 @@ export function Boards({
                             <td>{r.global}</td>
                             <td>{r.kd.toFixed(2)}</td>
                             <td>{r.kills}</td>
+                            {roster !== undefined && <td>{r.deaths}</td>}
                             <td>{r.damage}</td>
                           </>
                         )}

@@ -1,9 +1,15 @@
 "use client";
 import { archiveImpact, PlayerStats, Forecast, MatchStats } from "./analytics";
+import { FamilyChart, TransferStats, SeasonStar } from "./family-insights";
 import Comparison from "./comparison";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowRight, Swords, GitCompareArrows } from "lucide-react";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Swords,
+  GitCompareArrows,
+} from "lucide-react";
 import {
   families,
   leaderboard,
@@ -44,10 +50,18 @@ export default function Platform({
   if (section === "maps") return <Editor />;
   if (section === "account") return <Account />;
   if (section === "faq") return <Faq />;
-  if (section === "transfers")
+  if (section === "transfers") {
+    const roster = leaderboard("players", season),
+      teams = leaderboard("families", season);
     return (
       <section className="card padded">
         <h1>{t("Трансферы", "Transfers")}</h1>
+        <p>
+          {t(
+            "DEMO · Сравнение K/D за сезон после перехода. Тир семьи соответствует месту на сервере.",
+            "DEMO · Season K/D after joining. Family tier follows server rank.",
+          )}
+        </p>
         {server && !transfers.some((r) => r.server === server) && (
           <Empty
             title={t(
@@ -70,10 +84,16 @@ export default function Platform({
               <span>
                 {p.server} · {p.date}
               </span>
+              <TransferStats
+                person={roster.find((r) => r.id === p.id)!}
+                team={teams.find((r) => r.id === p.family)!}
+                roster={roster}
+              />
             </div>
           ))}
       </section>
     );
+  }
   return (
     <>
       <Spotlight />
@@ -213,7 +233,8 @@ function MatchPage({ match: m }: { match: Match }) {
   const mvp = m.lineup.reduce((best, p) => (p.kills > best.kills ? p : best));
   return (
     <>
-      <section className="card padded">
+      <section className="card padded matchBanner">
+        <Scene id={m.map} />
         <p>
           {m.date} · {m.server} · {maps[m.map]} ·{" "}
           {locations[m.map].large ? t("Большая", "Large") : t("Малая", "Small")}
@@ -235,8 +256,31 @@ function MatchPage({ match: m }: { match: Match }) {
           <span className="resultWin">
             {t("Победа", "Winner")} · {families[m.winner]}
           </span>
-          　 MVP · {mvp.name}
         </p>
+        <Link
+          className="matchMvp"
+          href={"/players/" + mvp.id + "?season=" + m.season}
+        >
+          <Sprite id={mvp.id} />
+          <div>
+            <small>MVP · {families[mvp.family]}</small>
+            <b>
+              {mvp.name} <ArrowUpRight size={14} aria-hidden />
+            </b>
+          </div>
+          <div>
+            <small>{t("Убийства", "Kills")}</small>
+            <b>{mvp.kills}</b>
+          </div>
+          <div>
+            <small>{t("Урон", "Damage")}</small>
+            <b>{mvp.damage}</b>
+          </div>
+          <div>
+            <small>{t("КПД", "Impact")}</small>
+            <b>{archiveImpact(m, mvp.family, mvp.id)}</b>
+          </div>
+        </Link>
       </section>
       <MatchStats match={m} />
       <Archive
@@ -256,19 +300,31 @@ function Stats({ row, player }: { row: Row; player: boolean }) {
         <PlayerStats row={row} />
       ) : (
         <>
-          <dl>
-            {Object.entries({
-              "Family Rating": row.rating,
-              [t("Убийства", "Kills")]: row.kills,
-              WR: row.wr + "% · " + row.wins + "/" + row.history.length,
-            }).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
+          <div className="lsGrid">
+            <section className="lsTile lsHero">
+              Family Rating<b>{row.rating}</b>Global Rating · {row.global}
+            </section>
+            <section className="lsTile">
+              {t("Винрейт", "Win rate")}
+              <b>{row.wr}%</b>
+              {row.wins} / {row.history.length} {t("побед", "wins")}
+            </section>
+          </div>
+          <div className="lsGrid three">
+            {[
+              [t("Убийства", "Kills"), row.kills],
+              [t("Смерти", "Deaths"), row.deaths],
+              ["K/D", row.kd.toFixed(2)],
+            ].map(([k, v]) => (
+              <section key={k} className="lsTile">
+                {k}
+                <b>{v}</b>
+              </section>
             ))}
-          </dl>
-          <Forecast row={row} />
+          </div>
+          <div className="familySummary">
+            <FamilyChart row={row} /> <Forecast row={row} />
+          </div>
         </>
       )}
       <h3>{t("Винрейт по картам", "Win rate by map")}</h3>
@@ -328,7 +384,9 @@ function Profile({
   const p = list.find((r) => r.id === id)!;
   const player = kind === "players";
   const modal = useRef<HTMLDialogElement>(null);
-  const others = list.filter((r) => r.id !== id);
+  const others = list.filter(
+    (r) => r.id !== id && (player || r.server === p.server),
+  );
   const [showCompare, setShowCompare] = useState(false);
   const [tab, selectTab] = useState("overview");
   const tabs = [
@@ -353,10 +411,15 @@ function Profile({
           </div>
           <button
             className="btn"
-            title={t(
-              "Сравнение доступно для всех серверов",
-              "Compare across all servers",
-            )}
+            disabled={!others.length}
+            title={
+              !player
+                ? t("Только семьи сервера ", "Families on ") + p.server
+                : t(
+                    "Сравнение доступно для всех серверов",
+                    "Compare across all servers",
+                  )
+            }
             onClick={() => {
               setShowCompare(true);
               modal.current?.showModal();
@@ -400,26 +463,31 @@ function Profile({
           {seasons.map((n) => {
             const seasonRow = leaderboard(kind, n).find((r) => r.id === id)!;
             return (
-              <Link
-                key={n}
-                aria-current={season === n ? "page" : undefined}
-                href={"/" + kind + "/" + id + "?season=" + n}
-              >
-                <span>
-                  {t("Сезон", "Season")} {n}
-                </span>
-                <span>#{seasonRow.place}</span>
-                <b>
-                  {player ? "Season Rating" : "Family Rating"} ·{" "}
-                  {seasonRow.rating}
-                </b>
-              </Link>
+              <div key={n} className="seasonEntry">
+                <Link
+                  aria-current={season === n ? "page" : undefined}
+                  href={"/" + kind + "/" + id + "?season=" + n}
+                >
+                  <span>
+                    {t("Сезон", "Season")} {n}
+                  </span>
+                  <span>#{seasonRow.place}</span>
+                  <b>
+                    {player ? "Season Rating" : "Family Rating"} ·{" "}
+                    {seasonRow.rating}
+                  </b>
+                </Link>
+                {!player && <SeasonStar id={id} season={n} />}
+              </div>
             );
           })}
         </section>
       )}
       {tab === "team" && !player && (
-        <Boards kind="players" roster={id} initialSeason={season} />
+        <>
+          <FamilyChart row={p} roster />
+          <Boards kind="players" roster={id} initialSeason={season} />
+        </>
       )}
       {(tab === "matches" || tab === "overview") && (
         <Archive
@@ -474,8 +542,8 @@ function Faq() {
             "How can I compare players or families?",
           ),
           t(
-            "Откройте профиль и нажмите «Сравнить». Для выбора доступны все серверы.",
-            "Open a profile and select Compare. All servers are available.",
+            "Откройте профиль и нажмите «Сравнить». Семьи можно сравнивать в пределах одного сервера.",
+            "Open a profile and select Compare. Families must be on the same server.",
           ),
         ],
         [

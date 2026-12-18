@@ -389,32 +389,29 @@ export function Forecast({ row }: { row: Row }) {
     100 / (1 + 10 ** ((rival.rating - row.rating) / 400)),
   );
   return (
-    <>
-      <h3>Predictions · DEMO</h3>
-      <section className="lsTile">
-        <label>
-          {t("Соперник", "Opponent")}{" "}
-          <select value={rival.id} onChange={(e) => pick(+e.target.value)}>
-            {rivals.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <b>
-          {row.name} {chance}%
-        </b>
-        <div className="lsBalance">
-          <div style={{ width: chance + "%" }} />
-        </div>
-        {rival.name} {100 - chance}% ·{" "}
-        {t(
-          "Оценка шанса победы по разнице сезонных рейтингов (модель Эло, шкала 400).",
-          "Estimated win probability from season ratings (Elo, scale 400).",
-        )}
-      </section>
-    </>
+    <section className="lsTile compactForecast">
+      <div className="trendTitle">Predictions · DEMO</div>
+      <label>
+        {t("Соперник", "Opponent")}{" "}
+        <select value={rival.id} onChange={(e) => pick(+e.target.value)}>
+          {rivals.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div>
+        {row.name} <strong>{chance}%</strong>
+      </div>
+      <div className="lsBalance">
+        <div style={{ width: chance + "%" }} />
+      </div>
+      <div>
+        {rival.name} <strong>{100 - chance}%</strong>
+      </div>
+      <small>{t("По сезонным рейтингам · Эло", "Season ratings · Elo")}</small>
+    </section>
   );
 }
 

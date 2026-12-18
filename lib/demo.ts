@@ -226,17 +226,27 @@ export function leaderboard(kind: Kind, season: number) {
       const sum = (field: "kills" | "damage" | "deaths") =>
         stats.reduce((s, r) => s + r[field], 0);
       const wins = history.filter((m) => m.winner === p.family).length;
-      const rank = (season === 1 ? p.id * 5 + 3 : p.id) % source.length;
+      const rankFor = (n: number) =>
+        (n === 1 ? p.id * 5 + 3 : p.id) % source.length;
+      const rank = rankFor(season);
+      const familyRating = (n: number) =>
+        [4862, 4710, 4558, 4394, 4267, 4199, 4111, 4030, 3891][rankFor(n)];
+      const global = player
+        ? 4980 - p.id * 61
+        : Math.round(
+            seasons.reduce((sum, n) => sum + familyRating(n), 0) /
+              seasons.length,
+          );
       const rating = player
         ? ([2984, 2871, 2796, 2732, 2695][rank] ?? 2650 - rank * 37)
-        : [4862, 4710, 4558, 4394, 4267, 4199, 4111, 4030, 3891][rank];
+        : familyRating(season);
       return {
         ...p,
         history,
         wins,
         wr: Math.round((100 * wins) / history.length),
-        rating: season ? rating : 4980 - p.id * 61,
-        global: 4980 - p.id * 61,
+        rating: season ? rating : global,
+        global,
         kills: sum("kills"),
         damage: sum("damage"),
         deaths: sum("deaths"),
