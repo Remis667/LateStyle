@@ -176,6 +176,10 @@ export const matchList = Array.from({ length: 72 }, (_, id) => {
     const heads = Math.floor((hits * (12 + (seed % 43))) / 100);
     return { ...p, hits, heads, shots };
   });
+  // Synthetic side assignment, independent of the winner. Alternate sides
+  // between repeated games so each map has demo attack and defense results.
+  const attack = (i + Math.floor(id / maps.length)) % 2 === 0 ? a : b;
+  const defense = attack === a ? b : a;
   const win = (i + statSeed) % 7 < 4;
   const score = win ? [10, 3 + (i % 7)] : [2 + (i % 8), 10];
   return {
@@ -183,6 +187,8 @@ export const matchList = Array.from({ length: 72 }, (_, id) => {
     season,
     a,
     b,
+    attack,
+    defense,
     server: servers[a % 3],
     score,
     winner: win ? a : b,

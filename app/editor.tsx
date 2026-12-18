@@ -15,7 +15,7 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { maps, locations, legacyMaps } from "../lib/demo";
+import { maps, locations, legacyMaps, matchList } from "../lib/demo";
 import { useSite } from "./shell";
 import {
   Scene,
@@ -196,6 +196,12 @@ export default function Editor() {
             ))}
           </div>
         </div>
+        <p className="mapRateNote">
+          {t(
+            "Средний винрейт сторон за все сезоны · DEMO",
+            "Side win rates across all seasons · DEMO",
+          )}
+        </p>
         <div className="mapGrid" key={size}>
           {locations.map(({ name, key, large }, i) => {
             if (size !== "all" && size !== (large ? "large" : "small"))
@@ -212,6 +218,7 @@ export default function Editor() {
                   aria-labelledby={key + "-title"}
                 >
                   <Scene id={i} />
+                  <SideRates indices={variants} />
                   <b className="mapTitle" id={key + "-title"}>
                     {name}
                   </b>
@@ -249,6 +256,7 @@ export default function Editor() {
                 onClick={() => choose(i)}
               >
                 <Scene id={i} />
+                <SideRates indices={[i]} />
                 <small className="sizeMark">{label(i)}</small>
                 <b className="mapTitle">{name}</b>
                 <span aria-hidden="true">↗</span>
@@ -290,6 +298,42 @@ export default function Editor() {
     />
   );
 }
+function SideRates({
+  indices,
+  compact = false,
+}: {
+  indices: number[];
+  compact?: boolean;
+}) {
+  const { t, server } = useSite();
+  const games = matchList.filter(
+    (m) => indices.includes(m.map) && (!server || m.server === server),
+  );
+  const attackWins = games.filter((m) => m.winner === m.attack).length;
+  const defenseWins = games.filter((m) => m.winner === m.defense).length;
+  const rate = (wins: number) =>
+    games.length
+      ? ((100 * wins) / games.length).toLocaleString("ru-RU", {
+          maximumFractionDigits: 1,
+        }) + "%"
+      : "—";
+  return (
+    <div className={"mapSideRates" + (compact ? " inlineRates" : "")}>
+      <div>
+        <small>{t("Атака", "Attack")}</small>
+        <strong>{rate(attackWins)}</strong>
+      </div>
+      <div>
+        <small>{t("Деф", "Defense")}</small>
+        <strong>{rate(defenseWins)}</strong>
+      </div>
+      <small className="mapSample">
+        {games.length} {t("ВЗП", "matches")} · DEMO
+      </small>
+    </div>
+  );
+}
+
 function MapEditor({
   title,
   map,
@@ -344,6 +388,7 @@ function MapEditor({
           />
         </div>
       </div>
+      {isWide && <SideRates indices={[map]} compact />}
       <Draft
         storageKey={draftKey}
         forgeSource={source}
