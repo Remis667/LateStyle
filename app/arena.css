@@ -525,11 +525,6 @@ dd {
 .mapRatePhoto .scene {
   filter: grayscale(1);
 }
-@media (hover: hover) {
-  .mapRatePhoto:hover .scene {
-    filter: grayscale(0);
-  }
-}
 .mapRatePhoto span {
   position: absolute;
   top: 10px;
@@ -572,9 +567,7 @@ dd {
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .mapRatePhoto .scene {
-    transition:
-      filter 0.35s ease,
-      transform 0.35s ease;
+    transition: transform 0.35s ease;
   }
   .mapRatePhoto:hover .scene {
     transform: scale(1.05);
