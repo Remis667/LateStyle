@@ -400,7 +400,6 @@ export function WorldLinks({
   width: number;
   jump: (name: string) => void;
 }) {
-  if (view.zoom > 4) return null;
   const height = (width * 9) / 16;
   const anchors = sites
     .map((s) => ({
@@ -409,36 +408,31 @@ export function WorldLinks({
       y: ((s.y - view.offsetY) * view.scale * height) / 1000,
     }))
     .filter((p) => p.x > 0 && p.x < width && p.y > 0 && p.y < height);
-  if (width < 560)
-    return (
-      <>
-        {anchors.map(({ x, y, name }) => (
-          <button
-            type="button"
-            className="worldDot"
-            key={name}
-            aria-label={name}
-            style={{ left: x, top: y }}
-            onClick={() => jump(name)}
-          />
-        ))}
-      </>
-    );
+  const compact = width < 560;
+  const step = compact ? 24 : 31;
+  const inset = compact ? 96 : 135;
+  const sorted = anchors.sort((a, b) => a.x - b.x);
+  const split = compact
+    ? Math.ceil(sorted.length / 2)
+    : sorted.filter((p) => p.x < width / 2).length;
   return (
     <>
       {[-1, 1].map((side) => {
-        const list = anchors
-          .filter((p) => (p.x < width / 2 ? -1 : 1) === side)
+        const list = (side < 0 ? sorted.slice(0, split) : sorted.slice(split))
           .sort((a, b) => a.y - b.y);
-        let last = 0;
+        const right = side > 0;
+        const edge = right ? 54 : 0;
+        let last = (step / 2 + 2) - step;
         return list.map(({ name, x, y }, i) => {
           const top = Math.max(
-            last + 31,
-            Math.min(y, height - 18 - (list.length - i - 1) * 31),
+            last + step,
+            Math.min(y, height - step / 2 - 2 - (list.length - i - 1) * step),
           );
           last = top;
           const left =
-            side < 0 ? Math.max(135, x - 45) : Math.min(width - 135, x + 45);
+            side < 0
+              ? Math.max(inset, Math.min(width / 2 - 3, x - 45))
+              : Math.min(width - inset - edge, Math.max(width / 2 + 3, x + 45));
           return (
             <div key={name} className="worldLink" style={{ left: x, top: y }}>
               <i
@@ -451,6 +445,7 @@ export function WorldLinks({
                 type="button"
                 onClick={() => jump(name)}
                 style={{
+                  ...(compact && { fontSize: 11, padding: "2px 5px", minHeight: 22 }),
                   left: left - x,
                   top: top - y,
                   transform:

@@ -1194,19 +1194,17 @@ function Draft({
               </button>
               {world && (
                 <>
-                  {tool === MOUSE && (
-                    <WorldLinks
-                      view={view}
-                      width={canvasWidth}
-                      jump={(name) =>
-                        goTo(
-                          maps[destination] === name
-                            ? destination
-                            : maps.indexOf(name),
-                        )
-                      }
-                    />
-                  )}
+                  <WorldLinks
+                    view={view}
+                    width={canvasWidth}
+                    jump={(name) =>
+                      goTo(
+                        maps[destination] === name
+                          ? destination
+                          : maps.indexOf(name),
+                      )
+                    }
+                  />
                   <div className="worldZoom">
                     <button
                       type="button"
