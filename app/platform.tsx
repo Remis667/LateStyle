@@ -1,5 +1,5 @@
 "use client";
-import { PlayerStats, Forecast, MatchStats } from "./analytics";
+import { archiveImpact, PlayerStats, Forecast, MatchStats } from "./analytics";
 import Comparison from "./comparison";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -88,10 +88,12 @@ export default function Platform({
 
 function Archive({
   home = false,
+  playerId,
   history,
   heading,
 }: {
   home?: boolean;
+  playerId?: number;
   history?: Match[];
   heading?: string;
 }) {
@@ -131,6 +133,11 @@ function Archive({
           <Link href={"/matches/" + m.id} key={m.id} className="card match">
             <div className="photo">
               <Scene id={m.map} />
+              {playerId !== undefined && (
+                <b className="personalImpact">
+                  {t("КПД", "Impact")} {archiveImpact(m, m.a, playerId)}
+                </b>
+              )}
               <b className="mapTitle">{maps[m.map]}</b>
               <small className="sizeMark">
                 {locations[m.map].large ? "L" : "S"}
@@ -142,6 +149,11 @@ function Archive({
             <div className="versus">
               <div>
                 {families[m.a]}
+                {playerId === undefined && (
+                  <small className="teamImpact">
+                    {t("Ср. КПД", "Avg impact")} {archiveImpact(m, m.a)}
+                  </small>
+                )}
                 <small
                   className={m.a === m.winner ? "resultWin" : "resultLoss"}
                 >
@@ -161,6 +173,11 @@ function Archive({
               </strong>
               <div>
                 {families[m.b]}
+                {playerId === undefined && (
+                  <small className="teamImpact">
+                    {t("Ср. КПД", "Avg impact")} {archiveImpact(m, m.b)}
+                  </small>
+                )}
                 <small
                   className={m.b === m.winner ? "resultWin" : "resultLoss"}
                 >
@@ -406,6 +423,7 @@ function Profile({
       )}
       {(tab === "matches" || tab === "overview") && (
         <Archive
+          playerId={player ? id : undefined}
           history={
             tab === "matches" || player ? p.history : p.history.slice(0, 5)
           }

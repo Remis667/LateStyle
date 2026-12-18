@@ -78,6 +78,19 @@ export default function Comparison({
   const { t } = useSite();
   const [leftId, setLeft] = useState(initial.id);
   const [period, setPeriod] = useState(season);
+  const statsRef = useRef<HTMLElement>(null);
+  function changePeriod(n: number) {
+    if (n === period) return;
+    setPeriod(n);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      statsRef.current?.animate(
+        [
+          { opacity: 0.45, transform: "translateY(5px)" },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        { duration: 280, easing: "ease-out" },
+      );
+  }
   const [side, setSide] = useState<0 | 1>(1);
   const [chosen, choose] = useState(others[0].id);
   const pool = player ? leaderboard("players", period) : [initial, ...others];
@@ -120,26 +133,11 @@ export default function Comparison({
         <div className="duelBar">
           <strong>
             {t("Сравнение", "Compare")}{" "}
-            <small>
-              {player ? (
-                <select
-                  aria-label={t("Период сравнения", "Comparison period")}
-                  value={period}
-                  onChange={(e) => setPeriod(Number(e.target.value))}
-                >
-                  {seasons.map((n) => (
-                    <option key={n} value={n}>
-                      {t("Сезон", "Season")} {n}
-                    </option>
-                  ))}
-                  <option value={0}>
-                    {t("Глобальный рейтинг", "Global Rating")}
-                  </option>
-                </select>
-              ) : (
-                t("Сезон", "Season") + " " + season
-              )}
-            </small>
+            {!player && (
+              <small>
+                {t("Сезон", "Season")} {season}
+              </small>
+            )}{" "}
           </strong>
           <div className="duelFind" onBlur={reset}>
             <Search size={16} />
@@ -235,6 +233,31 @@ export default function Comparison({
             <X size={18} />
           </button>
         </div>
+        {player && (
+          <div
+            className="periodTabs"
+            role="group"
+            aria-label={t("Период сравнения", "Comparison period")}
+          >
+            <span
+              aria-hidden
+              style={{
+                width: 100 / (seasons.length + 1) + "%",
+                transform:
+                  "translateX(" + [...seasons, 0].indexOf(period) * 100 + "%)",
+              }}
+            />
+            {[...seasons, 0].map((n) => (
+              <button
+                key={n}
+                aria-pressed={period === n}
+                onClick={() => changePeriod(n)}
+              >
+                {n ? t("Сезон", "Season") + " " + n : t("Глобальный", "Global")}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="duelFaces">
           {[left, right].map((r, i) => (
             <div key={i}>
@@ -261,7 +284,7 @@ export default function Comparison({
           <em>VS</em>
         </div>
       </header>
-      <section className="duelBody">
+      <section className="duelBody" ref={statsRef}>
         <Entry
           label={t("Общий балл / 100", "Overall score / 100")}
           a={overall(left, player, period)}

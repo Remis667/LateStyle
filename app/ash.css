@@ -1439,3 +1439,20 @@ dialog {
   padding: 0;
   flex: none;
 }
+.match .versus .teamImpact {
+  font-size: 12px;
+  color: #eee;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.personalImpact {
+  position: absolute;
+  right: 13px;
+  top: 13px;
+  background: #111e;
+  color: #fff;
+  padding: 6px 10px;
+  border: 1px solid #fff4;
+  border-radius: 9px;
+  font-size: 13px;
+}

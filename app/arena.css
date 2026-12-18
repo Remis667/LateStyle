@@ -506,14 +506,14 @@ dd {
   gap: 14px;
 }
 .mapRate {
-  --rate-color: #b69aff;
+  --rate-color: #fff;
   border: 1px solid var(--line);
   background: var(--tint);
   border-radius: 14px;
   overflow: hidden;
 }
 .mapRate.low {
-  --rate-color: #ff8997;
+  --rate-color: #bbb;
 }
 .mapRatePhoto {
   position: relative;
@@ -932,10 +932,10 @@ dialog dl {
 }
 .lsTile {
   padding: clamp(14px, 2vw, 24px);
-  background: #201f24;
-  color: #c6c3ce;
+  background: #202020;
+  color: #ccc;
   border-radius: 15px;
-  border: 1px solid #34323c;
+  border: 1px solid #393939;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -947,26 +947,26 @@ dialog dl {
   letter-spacing: -0.03em;
 }
 .lsHero {
-  background: linear-gradient(110deg, #35284e, #211e29);
-  border-color: #57436e;
-  color: #e0d4ff;
+  background: linear-gradient(110deg, #393939, #222);
+  border-color: #555;
+  color: #eee;
 }
 .lsHero > b {
-  color: #c6adff;
+  color: #fff;
 }
-.lsTile > svg:not(.lsChart) {
+.lsTile > svg {
   float: right;
   width: 20px;
-  color: #b798f5;
+  color: #ddd;
 }
 .lsBalance {
   border-radius: 8px;
   overflow: hidden;
-  background: #e38296;
+  background: #555;
   margin: 9px 0;
 }
 .lsBalance div {
-  background: #75d8ae;
+  background: #fff;
   height: 5px;
 }
 .lsWin {
@@ -985,17 +985,17 @@ dialog dl {
   height: 100%;
   display: grid;
   place-items: center;
-  background: #201f24;
+  background: #202020;
   color: white;
   font-size: 21px;
   border-radius: 50%;
 }
 .lsWin p {
-  color: #86e5b6;
+  color: #fff;
   margin: 5px 0;
 }
 .lsWin span {
-  color: #ff9daf;
+  color: #bbb;
 }
 .lsHint,
 .lsMatch p {
@@ -1004,18 +1004,7 @@ dialog dl {
 }
 .lsHint summary {
   cursor: pointer;
-  color: #c8afff;
-}
-.lsChart {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 12px 0;
-  background: repeating-linear-gradient(
-    0deg,
-    #ffffff0b 0 1px,
-    transparent 1px 33%
-  );
+  color: #eee;
 }
 .lsMatch {
   margin: 18px 0;
@@ -1024,7 +1013,7 @@ dialog dl {
   overflow: auto;
 }
 .lsMatch .lsScroll table {
-  min-width: 730px;
+  min-width: 570px;
   width: 100%;
 }
 .lsScroll th,
@@ -1087,4 +1076,162 @@ dialog dl {
     max-width: 100%;
     width: 128px;
   }
+}
+.trendHead,
+.trendPicker,
+.trendTitle,
+.trendValue,
+.periodTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trendHead,
+.trendTitle {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.trendHead {
+  margin: 28px 0 15px;
+}
+.profileStats .trendHead h3 {
+  margin: 0;
+  font-size: 19px;
+}
+.trendPicker button,
+.trendPicker select,
+.trendTitle select {
+  border: 1px solid #444;
+  background: #252525;
+  border-radius: 9px;
+  color: white;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.trendPicker button {
+  font-size: 21px;
+  width: 34px;
+}
+.trendPicker button:disabled {
+  opacity: 0.35;
+}
+.trendTitle {
+  color: white;
+  font-size: 18px;
+  font-weight: 650;
+}
+.trendValue {
+  font-size: 30px;
+  font-weight: 720;
+  color: white;
+  margin-top: 8px;
+}
+.trendValue small {
+  font-size: 13px;
+  color: #ddd;
+  background: #ffffff0d;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.trend {
+  min-width: 0;
+  background: linear-gradient(155deg, #272727, #191919);
+}
+.trend:last-child {
+  grid-column: 1/-1;
+}
+.plot {
+  position: relative;
+  margin: 16px 0 0;
+  padding-bottom: 24px;
+}
+.plot svg {
+  display: block;
+  width: 90%;
+  margin: auto;
+  height: 124px;
+  overflow: visible;
+}
+.plot > div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.plot button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  color: #aaa;
+  font: 550 clamp(9px, 1vw, 12px) var(--digits);
+  background: transparent;
+  border: 0;
+}
+.plot button[aria-pressed="true"] {
+  color: white;
+  font-weight: 800;
+  background: linear-gradient(transparent, #ffffff0c);
+}
+.trend:last-child .plot svg {
+  height: 170px;
+}
+.periodTabs {
+  position: relative;
+  gap: 0;
+  background: #101010;
+  border: 1px solid #333;
+  border-radius: 12px;
+  margin: 0 12px 10px;
+}
+.periodTabs span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #eee;
+  border-radius: 11px;
+  pointer-events: none;
+}
+.periodTabs button {
+  flex: 1;
+  position: relative;
+  font-size: 13px;
+  font-weight: 650;
+  background: transparent;
+  color: #bbb;
+  padding: 10px 0;
+  border: 0;
+}
+.periodTabs button[aria-pressed="true"] {
+  color: #111;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .periodTabs span {
+    transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .periodTabs button {
+    transition: color 0.25s ease;
+  }
+}
+@media (max-width: 500px) {
+  .trendPicker {
+    gap: 4px;
+  }
+  .trendPicker select {
+    max-width: 145px;
+  }
+  .periodTabs button {
+    font-size: 11px;
+  }
+  .trendTitle {
+    font-size: 16px;
+  }
+  .trend:last-child .plot svg {
+    height: 120px;
+  }
+}
+.plot svg > *,
+.plot g path {
+  vector-effect: non-scaling-stroke;
 }
