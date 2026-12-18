@@ -818,20 +818,6 @@ function Draft({
     <div className="draft">
       {worldPhase && (
         <div className="worldNav">
-          <Picker<number>
-            label={t("Перейти к ВЗП", "Go to match area")}
-            value={destination}
-            options={[
-              [-1, t("Вся карта GTA", "Full GTA map")],
-              ...locations.map(({ name, large }, i): [number, string] => [
-                i,
-                name +
-                  " · " +
-                  (large ? t("Большая", "Large") : t("Малая", "Small")),
-              ]),
-            ]}
-            change={goTo}
-          />
           <button
             type="button"
             className="btn"
@@ -953,6 +939,30 @@ function Draft({
       <div className={expanded ? "draftLayout mapExpanded" : "draftLayout"}>
         <div>
           <div className="mapViewport">
+            {worldPhase && (
+              <div style={{
+                position: "absolute",
+                top: 10,
+                left: 10,
+                zIndex: 3,
+                maxWidth: "calc(100% - 74px)",
+              }}>
+                <Picker<number>
+            label={t("Перейти к ВЗП", "Go to match area")}
+            value={destination}
+            options={[
+              [-1, t("Вся карта GTA", "Full GTA map")],
+              ...locations.map(({ name, large }, i): [number, string] => [
+                i,
+                name +
+                  " · " +
+                  (large ? t("Большая", "Large") : t("Малая", "Small")),
+              ]),
+            ]}
+            change={goTo}
+          />
+              </div>
+            )}
             <button
               className="plain mapExpand"
               type="button"
