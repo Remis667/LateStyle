@@ -525,17 +525,6 @@ dd {
   font: 800 22px var(--heading);
   margin: 5px 0 0;
 }
-.rate {
-  display: grid;
-  grid-template-columns: 110px 1fr 45px;
-  gap: 10px;
-  align-items: center;
-  margin-top: 12px;
-}
-.rate progress {
-  width: 100%;
-  accent-color: var(--action);
-}
 dialog {
   width: min(940px, 96vw);
   color: var(--ink);

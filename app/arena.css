@@ -501,8 +501,75 @@ dl > div:last-child {
 dd {
   font: 700 21px var(--digits);
 }
-.rate progress {
-  accent-color: var(--positive);
+.mapRates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 218px), 1fr));
+  gap: 14px;
+}
+.mapRate {
+  --rate-color: #b69aff;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.mapRate.low {
+  --rate-color: #ff8997;
+}
+.mapRatePhoto {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  background: linear-gradient(0deg, #0005, transparent 55%);
+}
+.mapRatePhoto .scene {
+  filter: saturate(0.75) contrast(1.05);
+}
+.mapRatePhoto span {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  border: 1px solid #fff4;
+  border-radius: 7px;
+  background: #08080bd9;
+  color: #fff;
+  font: 700 12px/25px var(--digits);
+  width: 27px;
+  text-align: center;
+}
+.mapRateBody {
+  padding: 14px;
+}
+.mapRateBody strong {
+  font-size: 16px;
+}
+.mapRateScore,
+.mapRateRecord {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--sub);
+  font-size: 12px;
+}
+.mapRateScore b {
+  font: 750 28px/1.5 var(--digits);
+  color: var(--rate-color);
+}
+.mapRateTrack {
+  background: #ffffff19;
+  margin: 3px 0 10px;
+  border-radius: 4px;
+}
+.mapRateTrack > div {
+  height: 4px;
+  border-radius: inherit;
+  background: var(--rate-color);
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .mapRate:hover .scene {
+    transform: scale(1.05);
+  }
 }
 dialog dl {
   margin-top: 18px;
