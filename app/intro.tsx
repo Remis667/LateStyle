@@ -10,11 +10,18 @@ const startIntro = `(() => {
   let lang = navigator.language;
   try { lang = localStorage.getItem("lang") || lang; } catch {}
   intro.dataset.language = lang.startsWith("en") ? "en" : "ru";
+  const preload = new Image();
+  preload.fetchPriority = "high";
+  preload.src = "/intro.webp?v=30";
+  intro.addEventListener("animationstart", e => {
+    if (e.animationName === "lateDepart") intro.dataset.revealing = "";
+  });
   const blockScroll = e => e.preventDefault();
   intro.addEventListener("wheel", blockScroll, { passive: false });
   const finish = () => {
     intro.removeEventListener("wheel", blockScroll);
     delete intro.dataset.language;
+    delete intro.dataset.revealing;
     document.removeEventListener("keydown", skip);
   };
   function skip(e) {
@@ -36,7 +43,7 @@ export default function Intro() {
         <div className="lateMark" />
         <p lang="ru">Статистика игроков и семей GTA 5 RP<br />Карты и тактики ВЗП</p>
         <p lang="en">GTA 5 RP player and family stats<br />VZP maps and tactics</p>
-        <div className="lateTrack"><i /></div>
+        <div className="lateTrack"><span /></div>
       </div>
     </div>
   );

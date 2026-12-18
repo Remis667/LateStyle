@@ -32,8 +32,9 @@
   width: min(86vw, 51svh, 440px);
   aspect-ratio: 1;
   margin-block: max(-15vw, -9svh, -78px);
-  background: url("/intro.webp") center / contain no-repeat;
-  animation: lateArrive .55s ease-out both;
+  background: url("/intro.webp?v=30") center / contain no-repeat;
+  will-change: transform;
+  animation: lateArrive .55s ease-out both, lateDrift 4.4s ease-out both;
 }
 .lateSequence p {
   max-width: 92vw;
@@ -49,19 +50,29 @@
   display: none;
 }
 .lateTrack {
+  position: relative;
   width: min(62vw, 252px);
   height: 2px;
   background: #ffffff24;
   animation: lateCaption .5s .35s both;
 }
-.lateTrack i {
+.lateTrack span {
   display: block;
   position: relative;
   height: 100%;
+  animation: lateSlider 3.55s .35s cubic-bezier(.35,.12,.45,.93) both;
+}
+.lateTrack::before {
+  content: "";
+  display: block;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
   background: currentColor;
   animation: lateProgress 3.55s .35s cubic-bezier(.35,.12,.45,.93) both;
 }
-.lateTrack i::after {
+.lateTrack span::after {
   content: "";
   position: absolute;
   top: -3px;
@@ -81,8 +92,16 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes lateProgress {
-  from { width: 0; }
-  to { width: 100%; }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes lateSlider {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes lateDrift {
+  from { transform: scale(.94); }
+  to { transform: scale(1); }
 }
 @keyframes lateDepart {
   to { opacity: 0; transform: translateY(-8px) scale(1.025); }

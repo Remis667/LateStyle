@@ -45,9 +45,12 @@ export default function Ash() {
       tx = e.clientX / innerWidth - 0.5;
       ty = e.clientY / innerHeight - 0.5;
     }
+    const intro = document.querySelector(".lateIntro");
     function paint(now: number) {
       if (!ctx) return;
       if (!reduced.matches) frame = requestAnimationFrame(paint);
+      // Resume just before the overlay starts revealing the site.
+      if (intro?.hasAttribute("data-language") && !intro.hasAttribute("data-revealing")) return;
       if (now && now - last < 16) return;
       last = now;
       const w = innerWidth,
