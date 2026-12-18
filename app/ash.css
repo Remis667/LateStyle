@@ -1568,16 +1568,14 @@ dialog {
   align-content: center;
   gap: 12px;
 }
-.compactForecast label,
-.compactForecast div:not(.lsBalance) {
+.compactForecast > div:not(.lsBalance) {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
 }
-.compactForecast select {
-  max-width: 65%;
-  font-size: 13px;
+.rivalChoice .picker {
+  width: min(65%, 164px);
 }
 .compactForecast strong {
   font-size: 17px;
@@ -1592,8 +1590,68 @@ dialog {
 .familyChart .trendTitle {
   justify-content: flex-start;
 }
-.familyChart select {
-  max-width: 100%;
+.familyChart .picker:first-of-type {
+  width: 166px;
+}
+.familyChart .picker:last-of-type {
+  width: 116px;
+}
+:is(.familyChart, .compactForecast) .picker button {
+  height: 38px;
+  padding-inline: 11px;
+  background: #262626;
+  border-radius: 10px;
+}
+:is(.familyChart, .compactForecast) .pickList {
+  font-weight: 500;
+  text-align: left;
+  background: #202020;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.familyChart, .compactForecast) .pickList {
+    animation: none;
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    pointer-events: none;
+    transition:
+      opacity 0.16s ease,
+      transform 0.2s ease,
+      display 0.2s allow-discrete,
+      overlay 0.2s allow-discrete;
+  }
+  :is(.familyChart, .compactForecast) .pickList:popover-open {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition-duration: 0.24s;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+  :is(.familyChart, .compactForecast) .pickList > div,
+  .familyPlot button {
+    transition:
+      background-color 0.18s,
+      color 0.18s;
+  }
+  .familyPlot path {
+    transition: d 0.42s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  .familyPlot i {
+    transition:
+      top 0.42s cubic-bezier(0.22, 0.61, 0.36, 1),
+      width 0.16s,
+      height 0.16s,
+      background-color 0.16s;
+  }
+  .compactForecast .lsBalance > div {
+    transition: width 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  .forecastValue,
+  .familyChart .trendValue {
+    animation: appear 0.28s ease-out;
+  }
 }
 .familyPlot {
   display: flex;

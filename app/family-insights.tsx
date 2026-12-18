@@ -1,3 +1,4 @@
+import Picker from "./picker";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -114,34 +115,29 @@ export function FamilyChart({
           : t("Винрейт за сезон", "Season win rate")}
         {roster && (
           <>
-            <select
-              aria-label={t("Участник", "Member")}
+            <Picker<number>
+              label={t("Участник", "Member")}
               value={player}
-              onChange={(e) => {
-                pick(+e.target.value);
+              options={[[-1, t("Весь состав", "All members")], ...members]}
+              change={(id) => {
+                pick(id);
                 select(undefined);
               }}
-            >
-              <option value={-1}>{t("Весь состав", "All members")}</option>
-              {[...members].map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label={t("Метрика", "Metric")}
+            />
+            <Picker<string>
+              label={t("Метрика", "Metric")}
               value={metric}
-              onChange={(e) => change(e.target.value)}
-            >
-              <option value="kd">K/D</option>
-              <option value="kills">{t("Убийства", "Kills")}</option>
-              <option value="damage">{t("Урон", "Damage")}</option>
-            </select>
+              options={[
+                ["kd", "K/D"],
+                ["kills", t("Убийства", "Kills")],
+                ["damage", t("Урон", "Damage")],
+              ]}
+              change={change}
+            />
           </>
         )}
       </div>
-      <div className="trendValue">
+      <div className="trendValue" key={player + ":" + metric}>
         {point.value}
         {unit}
         {index > 0 && (
@@ -163,19 +159,22 @@ export function FamilyChart({
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          <polyline
+          <path
             fill="none"
             stroke="#fff"
             vectorEffect="non-scaling-stroke"
             strokeWidth="2"
-            points={points
-              .map((p, i) =>
-                [
-                  ((i + 0.5) * 100) / points.length,
-                  92 - (84 * p.value) / max,
-                ].join(","),
-              )
-              .join(" ")}
+            d={
+              "M" +
+              points
+                .map((p, i) =>
+                  [
+                    ((i + 0.5) * 100) / points.length,
+                    92 - (84 * p.value) / max,
+                  ].join(","),
+                )
+                .join(" L")
+            }
           />
         </svg>
         {points.map(({ m, value }, i) => (

@@ -1,3 +1,4 @@
+import Picker from "./picker";
 import { useState } from "react";
 import { Trophy, Globe, Crosshair, Activity, Zap } from "lucide-react";
 import {
@@ -391,23 +392,22 @@ export function Forecast({ row }: { row: Row }) {
   return (
     <section className="lsTile compactForecast">
       <div className="trendTitle">Predictions · DEMO</div>
-      <label>
-        {t("Соперник", "Opponent")}{" "}
-        <select value={rival.id} onChange={(e) => pick(+e.target.value)}>
-          {rivals.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div>
+      <div className="rivalChoice">
+        {t("Соперник", "Opponent")}
+        <Picker<number>
+          label={t("Соперник", "Opponent")}
+          value={rival.id}
+          options={rivals.map((r) => [r.id, r.name])}
+          change={pick}
+        />
+      </div>
+      <div key={"home" + rival.id} className="forecastValue">
         {row.name} <strong>{chance}%</strong>
       </div>
       <div className="lsBalance">
         <div style={{ width: chance + "%" }} />
       </div>
-      <div>
+      <div key={"away" + rival.id} className="forecastValue">
         {rival.name} <strong>{100 - chance}%</strong>
       </div>
       <small>{t("По сезонным рейтингам · Эло", "Season ratings · Elo")}</small>
