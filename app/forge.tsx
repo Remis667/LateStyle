@@ -2,6 +2,7 @@ import { Callouts } from "./callouts";
 import { branding } from "./branding";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -39,7 +40,14 @@ const midpoint = (a: XY, b?: XY) =>
   b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
 
 // World drafts use a single level-6 frame centred on the 3600 × 4600 overview.
-const worldZoom = Math.log2(576 / 4600) - 3;
+// Frame the coastlines inside the overview’s baked-in ocean margins.
+const worldZoom = Math.log2(1024 / 2480) - 3;
+const overviewY = 3280;
+const overview = { x: 500, y: 500 + ((overviewY - 2300) * 8000) / 576, zoom: worldZoom };
+const ease = (t: number) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
 export const sites = Object.entries(spawns).map(
   ([name, [id, x, y, , , base]]) => {
     const ratio = 2 ** (6 - base);
@@ -66,7 +74,12 @@ export function useForge(
   handleWheel: (event: WheelEvent) => boolean,
 ) {
   const world = name === "world";
-  const initial = { ...home, zoom: world ? worldZoom : branding(name).zoom };
+  const initial = world ? overview : { ...home, zoom: branding(name).zoom };
+  const flight = useRef(0);
+  function stop() {
+    cancelAnimationFrame(flight.current);
+    flight.current = 0;
+  }
   const [camera, updateCamera] = useState<Camera>(initial);
   const pointers = useRef(new Map<number, XY>());
   const gesture = useRef<{
@@ -79,9 +92,14 @@ export function useForge(
   const factor = 2 ** (base - 3);
   const scale = 2 ** camera.zoom;
   function setCamera(next: Camera | ((prev: Camera) => Camera)) {
+    stop();
+    moveCamera(next);
+  }
+  function moveCamera(next: Camera | ((prev: Camera) => Camera)) {
     updateCamera((prev) => {
       const cam = typeof next === "function" ? next(prev) : next;
-      const radius = 500 / 2 ** cam.zoom;
+      const zoom = name ? Math.max(worldZoom + 6 - base, cam.zoom) : cam.zoom;
+      const radius = 500 / 2 ** zoom;
       function bound(
         value: number,
         center: number,
@@ -89,21 +107,75 @@ export function useForge(
         pixels: number,
       ) {
         const ratio = (factor * 1000) / pixels;
-        const margin = world
-          ? Math.min(radius * 0.8, extent * ratio * 0.4)
-          : Math.min(radius, (extent * ratio) / 2);
+        const margin = Math.min(radius + ratio, (extent * ratio) / 2);
         return Math.max(
           500 - center * ratio + margin,
           Math.min(value, 500 + (extent - center) * ratio - margin),
         );
       }
       return {
-        zoom: cam.zoom,
+        zoom,
         x: bound(cam.x, cx, 3600, 1024),
         y: bound(cam.y, cy, 4600, 576),
       };
     });
   }
+  function fly(from: Camera, to: Camera) {
+    stop();
+    const span = Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y));
+    const high = Math.max(worldZoom + 6 - base,
+      Math.min(from.zoom, to.zoom, Math.log2(640 / Math.max(1, span))));
+    const lift = from.zoom - high > 0.05;
+    const descent = to.zoom - high > 0.05;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        (!lift && !descent && span * scale < 1)) {
+      moveCamera(to);
+      return;
+    }
+    // Pull up, travel at altitude, then settle directly over the spawn.
+    const duration = lift && descent ? 1550 : 1150;
+    const riseEnd = lift ? (descent ? 0.32 : 0.7) : 0;
+    const start = performance.now();
+    function tick(now: number) {
+      const t = (now - start) / duration;
+      if (t >= 1) {
+        flight.current = 0;
+        moveCamera(to);
+        return;
+      }
+      const travel = ease((t - riseEnd * 0.55) / (descent ? 0.46 : 0.61));
+      const up = lift ? ease(t / riseEnd) : 1;
+      const down = ease((t - (lift ? 0.51 : 0.22)) / (lift ? 0.49 : 0.78));
+      moveCamera({
+        x: from.x + (to.x - from.x) * travel,
+        y: from.y + (to.y - from.y) * travel,
+        zoom: from.zoom + (high - from.zoom) * up + (to.zoom - high) * down,
+      });
+      flight.current = requestAnimationFrame(tick);
+    }
+    moveCamera(from);
+    flight.current = requestAnimationFrame(tick);
+  }
+
+  useLayoutEffect(() => {
+    // A card opens a fresh editor in spawn-relative coordinates.
+    if (name && !world) {
+      fly({
+        x: 500 + ((1800 - cx) * factor * 1000) / 1024,
+        y: 500 + ((overviewY - cy) * factor * 1000) / 576,
+        zoom: worldZoom + 6 - base,
+      }, initial);
+    }
+    const node = canvas.current;
+    node?.addEventListener("pointerdown", stop, true);
+    node?.addEventListener("keydown", stop, true);
+    return () => {
+      stop();
+      node?.removeEventListener("pointerdown", stop, true);
+      node?.removeEventListener("keydown", stop, true);
+    };
+  }, [name]);
+
   const width = 1000 / scale;
   const offsetX = camera.x - width / 2,
     offsetY = camera.y - width / 2;
@@ -117,7 +189,7 @@ export function useForge(
   function navigate(cam: Camera, from: XY, to: XY, change: number) {
     const zoom = Math.min(
       8 - base,
-      Math.max(world ? worldZoom : 1 - base, cam.zoom + change),
+      Math.max(worldZoom + 6 - base, cam.zoom + change),
     );
     return {
       zoom,
@@ -141,6 +213,7 @@ export function useForge(
   }, [name, handleWheel]);
 
   function begin(e: PointerEvent<HTMLButtonElement>, continued = false) {
+    stop();
     pointers.current.set(e.pointerId, screen(e));
     const [a, b] = Array.from(pointers.current.values());
     gesture.current = {
@@ -190,10 +263,14 @@ export function useForge(
     offsetY,
     jump: (name: string) => {
       const target = sites.find((s) => s.name === name);
-      if (target) setCamera(target.camera);
+      if (target) {
+        const image = new Image();
+        image.src = "/arenas/ref" + target.id + ".webp";
+        fly(camera, target.camera);
+      }
     },
     reset: () => {
-      setCamera(initial);
+      fly(camera, initial);
     },
     center: (p: XY) => setCamera({ ...camera, x: p.x, y: p.y }),
     viewBox: [offsetX, offsetY, width, width].join(" "),
