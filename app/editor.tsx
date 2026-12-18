@@ -719,10 +719,13 @@ function Draft({
       t("Элемент удалён", "Item deleted"),
     );
   }
+  // Keep square drafts in their original coordinates, with room on both sides.
+  const spanX = forgeSource ? 1000 : (1000 * 16) / 9;
+  const extraX = (spanX - 1000) / 2;
   function translate(event: React.PointerEvent<HTMLButtonElement>, item: Drag) {
     const rect = event.currentTarget.getBoundingClientRect();
-    const clamp = (v: number) =>
-      forgeSource ? v : Math.min(985, Math.max(15, v));
+    const clamp = (v: number, extra = 0) =>
+      forgeSource ? v : Math.min(985 + extra, Math.max(15 - extra, v));
     return points.map((p, i) =>
       i !== item.index
         ? p
@@ -730,9 +733,10 @@ function Draft({
             ...p,
             x: clamp(
               item.original.x +
-                ((event.clientX - item.startX) * 1000) /
+                ((event.clientX - item.startX) * spanX) /
                   view.scale /
                   rect.width,
+              extraX,
             ),
             y: clamp(
               item.original.y +
@@ -764,7 +768,7 @@ function Draft({
   function position(e: React.PointerEvent<HTMLButtonElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     return {
-      x: view.offsetX + ((e.clientX - r.left) * 1000) / r.width / view.scale,
+      x: view.offsetX + (((e.clientX - r.left) * spanX) / r.width - extraX) / view.scale,
       y: view.offsetY + ((e.clientY - r.top) * 1000) / r.height / view.scale,
     };
   }
@@ -967,7 +971,7 @@ function Draft({
                 ref={canvas}
                 data-mouse={tool === MOUSE}
                 className={
-                  world || locations[map] ? "canvas widescreen" : "canvas"
+                  forgeSource ? "canvas widescreen" : "canvas widescreen legacyBoard"
                 }
                 aria-label={hints[tool]}
                 aria-describedby="drawing-tip"
@@ -1123,8 +1127,8 @@ function Draft({
                     return;
                   e.preventDefault();
                   const delta = (e.shiftKey ? 30 : 5) / view.scale;
-                  const limit = (v: number) =>
-                    forgeSource ? v : Math.min(1000, Math.max(0, v));
+                  const limit = (v: number, extra = 0) =>
+                    forgeSource ? v : Math.min(1000 + extra, Math.max(-extra, v));
                   const next = points.map((p, i) =>
                     i !== selected
                       ? p
@@ -1137,6 +1141,7 @@ function Draft({
                                 : e.key === "ArrowRight"
                                   ? delta
                                   : 0),
+                            extraX,
                           ),
                           y: limit(
                             p.y +
@@ -1154,7 +1159,7 @@ function Draft({
                 {!forgeSource && <Scene id={map} original />}
                 <svg
                   preserveAspectRatio="none"
-                  viewBox={view.viewBox}
+                  viewBox={forgeSource ? view.viewBox : `${-extraX} 0 ${spanX} 1000`}
                   aria-hidden
                 >
                   {world ? (
@@ -1178,7 +1183,7 @@ function Draft({
                     </>
                   )}
                   <Marks
-                    width={canvasWidth}
+                    width={(canvasWidth * 1000) / spanX}
                     points={displayed}
                     wide={!!forgeSource}
                     scale={view.scale}
