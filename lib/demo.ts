@@ -136,7 +136,7 @@ export const people = first.map((name, id) => ({
   server: servers[id % 3],
 }));
 export const matchList = Array.from({ length: 72 }, (_, id) => {
-  const season = 1;
+  const season = id < 36 ? 2 : 1;
   const statSeed = id < 36 ? 12 : 11;
   const i = id % 36;
   const a = i % 9,
@@ -146,9 +146,36 @@ export const matchList = Array.from({ length: 72 }, (_, id) => {
     .map((p) => ({
       ...p,
       kills: 1 + ((p.id * 7 + i * 5 + statSeed) % 13),
-      deaths: 1 + ((p.id * 3 + id * 7) % 9),
+      deaths: 0,
       damage: 240 + ((p.id * 233 + id * 71) % 1150),
     }));
+  // Demo only. Derive both teams' deaths from the same feed used by the timeline.
+  const attacks = lineup
+    .flatMap((p) =>
+      Array.from({ length: p.kills }, (_, n) => ({
+        killer: p.id,
+        family: p.family,
+        order: (p.id * 73 + n * 193 + id * 17) % 997,
+      })),
+    )
+    .sort((a, b) => a.order - b.order);
+  const events = attacks.map(({ killer, family }, index) => {
+    const targets = lineup.filter((p) => p.family !== family);
+    const victim = targets.reduce((a, b) => (a.deaths < b.deaths ? a : b));
+    victim.deaths++;
+    return {
+      killer,
+      victim: victim.id,
+      seconds: Math.floor(((index + 1) * 1020) / (attacks.length + 1)),
+    };
+  });
+  const players = lineup.map((p) => {
+    const seed = p.id * 37 + id * 11;
+    const hits = Math.max(p.kills, Math.ceil(p.damage / 28));
+    const shots = Math.ceil((hits * 100) / (23 + (seed % 42)));
+    const heads = Math.floor((hits * (12 + (seed % 43))) / 100);
+    return { ...p, hits, heads, shots };
+  });
   const win = (i + statSeed) % 7 < 4;
   const score = win ? [10, 3 + (i % 7)] : [2 + (i % 8), 10];
   return {
@@ -165,9 +192,13 @@ export const matchList = Array.from({ length: 72 }, (_, id) => {
       "." +
       statSeed +
       ".2026",
-    lineup,
+    lineup: players,
+    events,
   };
 });
+export const seasons = [...new Set(matchList.map((m) => m.season))].sort(
+  (a, b) => b - a,
+);
 export type Match = (typeof matchList)[number];
 export type Kind = "players" | "families";
 export function leaderboard(kind: Kind, season: number) {
@@ -183,7 +214,11 @@ export function leaderboard(kind: Kind, season: number) {
   const list = source
     .map((p) => {
       const history = matchList.filter(
-        (m) => m.season === season && (m.a === p.family || m.b === p.family),
+        (m) =>
+          (!season || m.season === season) &&
+          (player
+            ? m.lineup.some((r) => r.id === p.id)
+            : m.a === p.family || m.b === p.family),
       );
       const stats = history.flatMap((m) =>
         m.lineup.filter((r) => (player ? r.id === p.id : r.family === p.id)),
@@ -191,7 +226,7 @@ export function leaderboard(kind: Kind, season: number) {
       const sum = (field: "kills" | "damage" | "deaths") =>
         stats.reduce((s, r) => s + r[field], 0);
       const wins = history.filter((m) => m.winner === p.family).length;
-      const rank = p.id % source.length;
+      const rank = (season === 1 ? p.id * 5 + 3 : p.id) % source.length;
       const rating = player
         ? ([2984, 2871, 2796, 2732, 2695][rank] ?? 2650 - rank * 37)
         : [4862, 4710, 4558, 4394, 4267, 4199, 4111, 4030, 3891][rank];
@@ -200,13 +235,12 @@ export function leaderboard(kind: Kind, season: number) {
         history,
         wins,
         wr: Math.round((100 * wins) / history.length),
-        rating,
+        rating: season ? rating : 4980 - p.id * 61,
         global: 4980 - p.id * 61,
-        lcr: [2.84, 2.71, 2.56, 2.48, 2.39][rank] ?? 2.32 - rank * 0.04,
         kills: sum("kills"),
         damage: sum("damage"),
         deaths: sum("deaths"),
-        kd: sum("kills") / sum("deaths"),
+        kd: sum("kills") / Math.max(1, sum("deaths")),
       };
     })
     .sort((a, b) => b.rating - a.rating);

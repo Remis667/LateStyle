@@ -315,7 +315,6 @@ dialog {
   height: 55px;
 }
 .board td.rating,
-.board td.lcr,
 .board .win {
   font-size: 14px;
   font-weight: 650;

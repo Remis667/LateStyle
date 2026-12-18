@@ -1,3 +1,4 @@
+import { branding } from "./branding";
 import { Callouts } from "./callouts";
 import { guides } from "../lib/callouts";
 import { ArenaBackdrop, spawnURL, useForge } from "./forge";
@@ -743,6 +744,12 @@ function Draft({
       </div>
     );
   const displayed = preview ?? points;
+  const logo = branding(forgeSource ? maps[map] : "");
+  const logoHeight = logo.size * (forgeSource ? 16 / 9 : 1);
+  const covered = displayed.some(
+    (p) =>
+      Math.abs(p.x - logo.x) < logo.size && Math.abs(p.y - logo.y) < logoHeight,
+  );
   return (
     <div className="draft">
       <div className="filters tools">
@@ -1045,6 +1052,16 @@ function Draft({
                   aria-hidden
                 >
                   {forgeSource && <ArenaBackdrop name={maps[map]} />}
+                  <image
+                    href="/late.png"
+                    x={logo.x - logo.size / 2}
+                    y={logo.y - logoHeight / 2}
+                    width={logo.size}
+                    height={logoHeight}
+                    preserveAspectRatio="none"
+                    pointerEvents="none"
+                    opacity={covered ? 0.07 : 0.36}
+                  />
                   {showGuide && forgeSource && (
                     <Callouts name={maps[map]} scale={view.scale} />
                   )}

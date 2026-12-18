@@ -19,7 +19,14 @@ export default function Ash() {
       ty = 0,
       frame = 0,
       last = 0;
+    let active = false;
+    function leave() {
+      active = false;
+      tx = ty = 0;
+    }
     function pointer(e: PointerEvent) {
+      if (e.pointerType === "touch") return;
+      active = true;
       tx = e.clientX / innerWidth - 0.5;
       ty = e.clientY / innerHeight - 0.5;
     }
@@ -55,11 +62,17 @@ export default function Ash() {
             h) +
             h) %
           h;
+        const dx = left - (x + 0.5) * w,
+          dy = top - (y + 0.5) * h;
+        const push =
+          active && !reduced.matches
+            ? Math.max(0, 1 - Math.hypot(dx, dy) / 185) ** 2 * (0.6 + p.z)
+            : 0;
         ctx.globalAlpha = (0.22 + p.z * 0.66) * (0.68 + 0.32 * Math.sin(a * 2));
         ctx.beginPath();
         ctx.ellipse(
-          left,
-          top,
+          left + push * dx,
+          top + push * dy,
           0.48 + p.z * 0.65,
           0.52 + p.z * 1.25,
           p.phase + t * 0.4,
@@ -76,12 +89,16 @@ export default function Ash() {
     reset();
     reduced.addEventListener("change", reset);
     window.addEventListener("pointermove", pointer);
+    document.documentElement.addEventListener("pointerleave", leave);
+    window.addEventListener("blur", leave);
     window.addEventListener("resize", reset);
     document.addEventListener("visibilitychange", reset);
     return () => {
       cancelAnimationFrame(frame);
       reduced.removeEventListener("change", reset);
       window.removeEventListener("pointermove", pointer);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      window.removeEventListener("blur", leave);
       window.removeEventListener("resize", reset);
       document.removeEventListener("visibilitychange", reset);
     };

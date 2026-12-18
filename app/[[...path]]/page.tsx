@@ -1,8 +1,9 @@
 import Platform from "../platform";
 import { notFound } from "next/navigation";
-import { matchList, people, families } from "../../lib/demo";
+import { matchList, people, families, seasons } from "../../lib/demo";
 export default async function Page({
   params,
+  searchParams,
 }: {
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<{ season?: string }>;
@@ -30,7 +31,8 @@ export default async function Page({
       (!counts[section] || !/^\d+$/.test(id) || Number(id) >= counts[section]))
   )
     notFound();
-  const season = 1;
+  const requested = Number((await searchParams).season);
+  const season = seasons.find((n) => n === requested) ?? seasons[0];
   return (
     <Platform
       key={path.join("/") + season}

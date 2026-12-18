@@ -4,11 +4,17 @@ import Link from "next/link";
 import { Empty, useSetting, useScrollMemory } from "./feedback";
 import QuickSearch from "./search";
 import { ArrowRight, Trophy, Shield, ArrowDown, ArrowUp } from "lucide-react";
-import { families, leaderboard, Kind, Row } from "../lib/demo";
+import { families, leaderboard, Kind, Row, seasons } from "../lib/demo";
 import { useSite } from "./shell";
 import { Sprite } from "./sprite";
 import { Podium } from "./spotlight";
-export function Family({ id, season = 1 }: { id: number; season?: number }) {
+export function Family({
+  id,
+  season = seasons[0],
+}: {
+  id: number;
+  season?: number;
+}) {
   return (
     <Link
       className="identity familyName"
@@ -25,7 +31,7 @@ export function Boards({
   kind,
   compact = false,
   roster,
-  initialSeason = 1,
+  initialSeason = seasons[0],
 }: {
   initialSeason?: number;
   kind: Kind;
@@ -38,14 +44,20 @@ export function Boards({
   const key = compact ? "top-" + kind : scope;
   const [search, setSearch] = useSetting(key + "-query", "", true);
   const [page, setPage] = useSetting(key + "-page", 0, true);
-  const [sort, setSort] = useSetting<keyof Row>(
-    key + "-order",
-    roster === undefined ? "rating" : "lcr",
-  );
+  const [sort, setSort] = useSetting<keyof Row>(key + "-metric", "rating");
   const [desc, setDesc] = useSetting(key + "-desc", true);
   const scroll = useScrollMemory(key, !compact && roster === undefined);
   const selectedSeason = initialSeason;
-  const all = leaderboard(kind, selectedSeason);
+  const ordered = leaderboard(kind, selectedSeason);
+  if (!compact)
+    ordered.sort(
+      (a, b) => (Number(b[sort]) - Number(a[sort])) * (desc ? 1 : -1),
+    );
+  const all = ordered.map((r, i) => ({
+    ...r,
+    place: i + 1,
+    local: 1 + ordered.slice(0, i).filter((p) => p.server === r.server).length,
+  }));
   const candidates = all.filter((row) => !server || row.server === server);
   const ranked = !compact && roster === undefined;
   const query = useQuery(search);
@@ -55,16 +67,14 @@ export function Boards({
   const visibleLeaders = leaders.filter(matchesSearch);
   const rows = compact
     ? all.slice(0, 5)
-    : all
-        .filter(
-          (r) =>
-            (roster !== undefined
-              ? r.family === roster
-              : !server || r.server === server) &&
-            matchesSearch(r) &&
-            !leaders.some((leader) => leader.id === r.id),
-        )
-        .sort((a, b) => (Number(b[sort]) - Number(a[sort])) * (desc ? 1 : -1));
+    : all.filter(
+        (r) =>
+          (roster !== undefined
+            ? r.family === roster
+            : !server || r.server === server) &&
+          matchesSearch(r) &&
+          !leaders.some((leader) => leader.id === r.id),
+      );
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 12) - 1));
   const heading = players
     ? t("Топ игроков", "Top players")
@@ -74,13 +84,15 @@ export function Boards({
     ["rating", players ? "Season Rating" : "Family Rating"],
     ...(players
       ? ([
-          ["lcr", "Season LCR"],
           ["global", "Global Rating"],
           ["kd", "K/D"],
           ["kills", t("Убийства", "Kills")],
           ["damage", t("Урон", "Damage")],
         ] as [keyof Row, string][])
-      : []),
+      : ([
+          ["kd", "K/D"],
+          ["kills", t("Убийства", "Kills")],
+        ] as [keyof Row, string][])),
     ["wr", "WR"],
   ];
   return (
@@ -145,7 +157,10 @@ export function Boards({
               }
               aria-label={t("Изменить порядок", "Reverse order")}
               className="plain"
-              onClick={() => setDesc(!desc)}
+              onClick={() => {
+                setDesc(!desc);
+                setPage(0);
+              }}
             >
               {desc ? <ArrowDown /> : <ArrowUp />}
             </button>
@@ -162,6 +177,8 @@ export function Boards({
               kind={kind}
               season={selectedSeason}
               local={!!server}
+              metric={sort}
+              label={filters.find((f) => f[0] === sort)![1]}
             />
           )}
           {!compact && (
@@ -173,11 +190,19 @@ export function Boards({
                 {" · "}
                 {rows.length + (search.trim() ? visibleLeaders.length : 0)}
               </p>
-              {ranked && !search.trim() && leaders.length > 1 && (
+              {ranked && !search.trim() && desc && leaders.length > 1 && (
                 <p className="leaderNote">
                   {t("Отрыв лидера", "Leader’s advantage")}{" "}
                   <strong>
-                    +{(leaders[0].rating - leaders[1].rating).toLocaleString()}
+                    +
+                    {(
+                      Number(leaders[0][sort]) - Number(leaders[1][sort])
+                    ).toLocaleString("ru-RU", {
+                      maximumFractionDigits: 2,
+                    })}{" "}
+                    {sort === "wr"
+                      ? t("п. п.", "pp")
+                      : filters.find((f) => f[0] === sort)?.[1]}
                   </strong>
                 </p>
               )}
@@ -193,7 +218,7 @@ export function Boards({
                       "Rank across all servers",
                     )}
                   >
-                    {compact ? "#" : t("Мир", "Global")}
+                    {compact ? "#" : t("Проект", "Project")}
                   </th>
                   {!compact && <th>{t("Сервер №", "Local #")}</th>}
                   <th>
@@ -213,7 +238,12 @@ export function Boards({
                     {players ? "Season Rating" : "Family Rating"}
                   </th>
                   {!players && compact && <th className="num">WR</th>}
-                  {players && <th className="num lcr">Season LCR</th>}
+                  {!compact && !players && (
+                    <>
+                      <th>K/D</th>
+                      <th>{t("Убийства", "Kills")}</th>
+                    </>
+                  )}
                   {!compact && (
                     <>
                       {players && (
@@ -278,7 +308,10 @@ export function Boards({
                       <span aria-hidden className="scoreTrack">
                         <span
                           style={{
-                            width: (100 * r.rating) / all[0].rating + "%",
+                            width:
+                              (100 * r.rating) /
+                                Math.max(...all.map((x) => x.rating)) +
+                              "%",
                           }}
                         />
                       </span>
@@ -286,7 +319,12 @@ export function Boards({
                     {!players && compact && (
                       <td className="num win">{r.wr}%</td>
                     )}
-                    {players && <td className="num lcr">{r.lcr.toFixed(2)}</td>}
+                    {!compact && !players && (
+                      <>
+                        <td>{r.kd.toFixed(2)}</td>
+                        <td>{r.kills}</td>
+                      </>
+                    )}
                     {!compact && (
                       <>
                         {players && (

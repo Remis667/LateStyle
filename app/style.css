@@ -322,9 +322,6 @@ td.rating {
   font-weight: 750;
   font-size: 15px;
 }
-td.lcr {
-  font-weight: 650;
-}
 td.srv {
   color: var(--sub);
   font-size: 13px;

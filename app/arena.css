@@ -275,7 +275,6 @@ h2 {
   font-size: 13px;
 }
 .board td.rating,
-.board td.lcr,
 .board .win {
   font: 700 15px var(--digits);
 }
@@ -524,7 +523,12 @@ dd {
   background: linear-gradient(0deg, #0005, transparent 55%);
 }
 .mapRatePhoto .scene {
-  filter: saturate(0.75) contrast(1.05);
+  filter: grayscale(1);
+}
+@media (hover: hover) {
+  .mapRatePhoto:hover .scene {
+    filter: grayscale(0);
+  }
 }
 .mapRatePhoto span {
   position: absolute;
@@ -567,7 +571,12 @@ dd {
   background: var(--rate-color);
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  .mapRate:hover .scene {
+  .mapRatePhoto .scene {
+    transition:
+      filter 0.35s ease,
+      transform 0.35s ease;
+  }
+  .mapRatePhoto:hover .scene {
     transform: scale(1.05);
   }
 }
@@ -826,7 +835,6 @@ dialog dl {
     padding-inline: 5px;
   }
   .compact td.rating,
-  .compact td.lcr,
   .compact .win {
     font-size: 12px;
   }
@@ -910,5 +918,180 @@ dialog dl {
 @media (min-width: 681px) and (max-width: 830px) {
   .spotContent h2 {
     font-size: 48px;
+  }
+}
+
+.profileStats h3,
+.lsMatch h3 {
+  margin: 24px 0 12px;
+}
+.profileStats h3:first-child {
+  margin-top: 0;
+}
+.lsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.lsGrid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lsTile {
+  padding: clamp(14px, 2vw, 24px);
+  background: #201f24;
+  color: #c6c3ce;
+  border-radius: 15px;
+  border: 1px solid #34323c;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lsTile > b {
+  display: block;
+  color: white;
+  font: 750 clamp(22px, 2.1vw, 32px)/1.3 var(--digits);
+  margin: 5px 0;
+  letter-spacing: -0.03em;
+}
+.lsHero {
+  background: linear-gradient(110deg, #35284e, #211e29);
+  border-color: #57436e;
+  color: #e0d4ff;
+}
+.lsHero > b {
+  color: #c6adff;
+}
+.lsTile > svg:not(.lsChart) {
+  float: right;
+  width: 20px;
+  color: #b798f5;
+}
+.lsBalance {
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e38296;
+  margin: 9px 0;
+}
+.lsBalance div {
+  background: #75d8ae;
+  height: 5px;
+}
+.lsWin {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 26px);
+}
+.lsWin > div:first-child {
+  width: 88px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 7px;
+  flex-shrink: 0;
+}
+.lsWin strong {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: #201f24;
+  color: white;
+  font-size: 21px;
+  border-radius: 50%;
+}
+.lsWin p {
+  color: #86e5b6;
+  margin: 5px 0;
+}
+.lsWin span {
+  color: #ff9daf;
+}
+.lsHint,
+.lsMatch p {
+  font-size: 13px;
+  color: var(--sub);
+}
+.lsHint summary {
+  cursor: pointer;
+  color: #c8afff;
+}
+.lsChart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0;
+  background: repeating-linear-gradient(
+    0deg,
+    #ffffff0b 0 1px,
+    transparent 1px 33%
+  );
+}
+.lsMatch {
+  margin: 18px 0;
+}
+.lsScroll {
+  overflow: auto;
+}
+.lsMatch .lsScroll table {
+  min-width: 730px;
+  width: 100%;
+}
+.lsScroll th,
+.lsScroll td {
+  white-space: nowrap;
+  text-align: right;
+}
+.lsScroll :is(th, td):first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+.lsFeed {
+  list-style: none;
+  padding: 0;
+  max-height: 395px;
+  overflow: auto;
+}
+.lsFeed li {
+  display: grid;
+  grid-template-columns: 52px 70px 1fr 22px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 5px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.lsFeed strong {
+  text-align: right;
+}
+.lsFeed svg,
+.lsFeed time {
+  color: #c3a5ff;
+}
+.duelBar select {
+  padding: 4px;
+  max-width: 155px;
+  height: auto;
+  font-size: 12px;
+}
+@media (max-width: 750px) {
+  .lsGrid,
+  .lsGrid.three {
+    grid-template-columns: 1fr;
+  }
+  .lsFeed li {
+    grid-template-columns: 44px 1fr 16px 1fr;
+    font-size: 11px;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .lsFeed small {
+    display: none;
+  }
+  .duelBar strong {
+    min-width: 0;
+  }
+  .duelBar select {
+    max-width: 100%;
+    width: 128px;
   }
 }

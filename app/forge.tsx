@@ -1,3 +1,4 @@
+import { branding } from "./branding";
 import {
   useEffect,
   useRef,
@@ -41,7 +42,8 @@ export function useForge(
   canvas: RefObject<HTMLButtonElement | null>,
   handleWheel: (event: WheelEvent) => boolean,
 ) {
-  const [camera, updateCamera] = useState<Camera>(home);
+  const initial = { ...home, zoom: branding(name).zoom };
+  const [camera, updateCamera] = useState<Camera>(initial);
   const pointers = useRef(new Map<number, XY>());
   const gesture = useRef<{
     start: XY;
@@ -158,7 +160,7 @@ export function useForge(
     offsetX,
     offsetY,
     reset: () => {
-      setCamera(home);
+      setCamera(initial);
     },
     center: (p: XY) => setCamera({ ...camera, x: p.x, y: p.y }),
     viewBox: [offsetX, offsetY, width, width].join(" "),

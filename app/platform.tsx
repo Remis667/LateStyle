@@ -1,4 +1,5 @@
 "use client";
+import { PlayerStats, Forecast, MatchStats } from "./analytics";
 import Comparison from "./comparison";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -8,6 +9,7 @@ import {
   leaderboard,
   Kind,
   matchList,
+  seasons,
   Match,
   maps,
   locations,
@@ -33,7 +35,7 @@ export default function Platform({
   const { t, server } = useSite();
   if (section === "players" || section === "families")
     return id === undefined ? (
-      <Boards kind={section} />
+      <Boards kind={section} initialSeason={season} />
     ) : (
       <Profile kind={section} id={id} season={season} />
     );
@@ -219,41 +221,7 @@ function MatchPage({ match: m }: { match: Match }) {
           　 MVP · {mvp.name}
         </p>
       </section>
-      <div className="pair">
-        {[m.a, m.b].map((id) => (
-          <section className="card padded" key={id}>
-            <h2>
-              <Family id={id} />
-            </h2>
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("Игрок", "Player")}</th>
-                  <th>K / D</th>
-                  <th>{t("Урон", "Damage")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.lineup
-                  .filter((p) => p.family === id)
-                  .map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <Link href={"/players/" + p.id + "?season=" + m.season}>
-                          {p.name}
-                        </Link>
-                      </td>
-                      <td>
-                        {p.kills} / {p.deaths}
-                      </td>
-                      <td>{p.damage}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </section>
-        ))}
-      </div>
+      <MatchStats match={m} />
       <Archive
         heading={t("Очные встречи", "Head-to-head")}
         history={matchList.filter(
@@ -265,30 +233,27 @@ function MatchPage({ match: m }: { match: Match }) {
 }
 function Stats({ row, player }: { row: Row; player: boolean }) {
   const { t } = useSite();
-  const values = player
-    ? {
-        "Season Rating": row.rating,
-        "Season LCR": row.lcr.toFixed(2),
-        "Global Rating": row.global,
-        "K/D": row.kd.toFixed(2),
-        [t("Урон", "Damage")]: row.damage,
-        [t("Смерти", "Deaths")]: row.deaths,
-      }
-    : { "Family Rating": row.rating };
   return (
     <>
-      <dl>
-        {Object.entries({
-          ...values,
-          [t("Убийства", "Kills")]: row.kills,
-          WR: row.wr + "% · " + row.wins + "/" + row.history.length,
-        }).map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
+      {player ? (
+        <PlayerStats row={row} />
+      ) : (
+        <>
+          <dl>
+            {Object.entries({
+              "Family Rating": row.rating,
+              [t("Убийства", "Kills")]: row.kills,
+              WR: row.wr + "% · " + row.wins + "/" + row.history.length,
+            }).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <Forecast row={row} />
+        </>
+      )}
       <h3>{t("Винрейт по картам", "Win rate by map")}</h3>
       <div className="mapRates">
         {locations.map((location, i) => {
@@ -415,7 +380,7 @@ function Profile({
       {tab === "seasons" && (
         <section className="card padded seasons">
           <h2>{t("Сезоны", "Seasons")}</h2>
-          {[1].map((n) => {
+          {seasons.map((n) => {
             const seasonRow = leaderboard(kind, n).find((r) => r.id === id)!;
             return (
               <Link

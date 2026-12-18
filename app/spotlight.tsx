@@ -8,23 +8,23 @@ import {
   CalendarDays,
   Server,
 } from "lucide-react";
-import { leaderboard, Kind, Row } from "../lib/demo";
+import { leaderboard, seasons, Kind, Row } from "../lib/demo";
 import { useSite } from "./shell";
 import { Sprite } from "./sprite";
 
 export default function Spotlight() {
   const { t } = useSite();
   const [index, choose] = useState(0);
-  const leaders = leaderboard("families", 1).slice(0, 3);
+  const leaders = leaderboard("families", seasons[0]).slice(0, 3);
   const family = leaders[index];
-  const best = leaderboard("players", 1).find(
+  const best = leaderboard("players", seasons[0]).find(
     (player) => player.family === family.id,
   )!;
   return (
     <>
       <div className="seasonTitle">
         <h1>
-          {t("Сезон", "Season")} <span>1</span>
+          {t("Сезон", "Season")} <span>{seasons[0]}</span>
         </h1>
         <span>{t("Статистика GTA 5 RP", "GTA 5 RP statistics")}</span>
         <div>
@@ -113,11 +113,15 @@ export function Podium({
   rows,
   season,
   local,
+  metric,
+  label,
 }: {
   kind: Kind;
   rows: Row[];
   season: number;
   local: boolean;
+  metric: keyof Row;
+  label: string;
 }) {
   const { t } = useSite();
   const player = kind === "players";
@@ -158,16 +162,22 @@ export function Podium({
             </div>
             <div className="spotStats">
               <div>
-                <b>{r.rating.toLocaleString("ru-RU")}</b>
-                {player ? "Season Rating" : "Family Rating"}
+                <b>
+                  {metric === "kd"
+                    ? r.kd.toFixed(2)
+                    : metric === "wr"
+                      ? r.wr + "%"
+                      : Number(r[metric]).toLocaleString("ru-RU")}
+                </b>
+                {label}
               </div>
               <div>
-                <b>{player ? r.lcr.toFixed(2) : r.history.length}</b>
-                {player ? "Season LCR" : t("Матчей", "Matches")}
+                <b>{r.history.length}</b>
+                {t("Матчей", "Matches")}
               </div>
               <div>
-                <b>{r.wr}%</b>
-                {t("Побед", "Wins")}
+                <b>{metric === "wr" ? r.wins : r.wr + "%"}</b>
+                {metric === "wr" ? t("Побед", "Wins") : "WR"}
               </div>
             </div>
           </Link>

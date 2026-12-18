@@ -1,6 +1,6 @@
 import { useState, useRef, useId } from "react";
 import { ChevronDown, Search, X, Check } from "lucide-react";
-import { Row, locations, families } from "../lib/demo";
+import { Row, seasons, leaderboard, locations, families } from "../lib/demo";
 import { useSite } from "./shell";
 import { Highlight, matchName, SearchSkeleton, useQuery } from "./live-match";
 import "./comparison.css";
@@ -45,8 +45,8 @@ function Entry({
     </div>
   );
 }
-function overall(row: Row, player: boolean) {
-  const rating = Math.min(1, row.rating / (player ? 3000 : 5000));
+function overall(row: Row, player: boolean, period: number) {
+  const rating = Math.min(1, row.rating / (player && period ? 3000 : 5000));
   const efficiency = Math.min(1, (row.kd || 0) / 2);
   return Math.round(
     100 * (0.5 * rating + 0.3 * ((row.wr || 0) / 100) + 0.2 * efficiency),
@@ -76,10 +76,12 @@ export default function Comparison({
   close: () => void;
 }) {
   const { t } = useSite();
-  const [left, setLeft] = useState(initial);
+  const [leftId, setLeft] = useState(initial.id);
+  const [period, setPeriod] = useState(season);
   const [side, setSide] = useState<0 | 1>(1);
   const [chosen, choose] = useState(others[0].id);
-  const pool = [initial, ...others];
+  const pool = player ? leaderboard("players", period) : [initial, ...others];
+  const left = pool.find((r) => r.id === leftId)!;
   const right = pool.find((r) => r.id === chosen) ?? others[0];
   const [text, write] = useState("");
   const query = useQuery(text);
@@ -104,7 +106,7 @@ export default function Comparison({
     focus(0);
   }
   function pick(row: Row) {
-    if (side === 0) setLeft(row);
+    if (side === 0) setLeft(row.id);
     else choose(row.id);
     reset();
     input.current?.blur();
@@ -119,7 +121,24 @@ export default function Comparison({
           <strong>
             {t("Сравнение", "Compare")}{" "}
             <small>
-              {t("Сезон", "Season")} {season}
+              {player ? (
+                <select
+                  aria-label={t("Период сравнения", "Comparison period")}
+                  value={period}
+                  onChange={(e) => setPeriod(Number(e.target.value))}
+                >
+                  {seasons.map((n) => (
+                    <option key={n} value={n}>
+                      {t("Сезон", "Season")} {n}
+                    </option>
+                  ))}
+                  <option value={0}>
+                    {t("Глобальный рейтинг", "Global Rating")}
+                  </option>
+                </select>
+              ) : (
+                t("Сезон", "Season") + " " + season
+              )}
             </small>
           </strong>
           <div className="duelFind" onBlur={reset}>
@@ -245,8 +264,8 @@ export default function Comparison({
       <section className="duelBody">
         <Entry
           label={t("Общий балл / 100", "Overall score / 100")}
-          a={overall(left, player)}
-          b={overall(right, player)}
+          a={overall(left, player, period)}
+          b={overall(right, player, period)}
         />
         <details className="duelFormula">
           <summary>
@@ -255,13 +274,13 @@ export default function Comparison({
           </summary>
           <p>
             {t(
-              "50% — рейтинг сезона относительно цели, 30% — винрейт, 20% — K/D относительно 2. Рейтинг и K/D ограничены на уровне цели.",
-              "50% season rating relative to its target, 30% win rate, 20% K/D relative to 2. Rating and K/D are capped at their targets.",
+              "50% — выбранный рейтинг относительно цели, 30% — винрейт, 20% — K/D относительно 2. Рейтинг и K/D ограничены на уровне цели.",
+              "50% selected rating relative to its target, 30% win rate, 20% K/D relative to 2. Rating and K/D are capped at their targets.",
             )}
           </p>
           <p>
             {t("Цель по рейтингу", "Rating target")} ·{" "}
-            {player ? "3 000" : "5 000"}
+            {player && period ? "3 000" : "5 000"}
           </p>
         </details>
         <details open>
@@ -270,21 +289,16 @@ export default function Comparison({
             <ChevronDown />
           </summary>
           <Entry
-            label={player ? "Season Rating" : "Family Rating"}
+            label={
+              player
+                ? period
+                  ? "Season Rating"
+                  : "Global Rating"
+                : "Family Rating"
+            }
             a={left.rating}
             b={right.rating}
           />
-          {player && (
-            <>
-              <Entry
-                label="Season LCR"
-                a={left.lcr}
-                b={right.lcr}
-                format={decimal}
-              />
-              <Entry label="Global Rating" a={left.global} b={right.global} />
-            </>
-          )}
           <Entry
             label={t("Победы", "Wins")}
             a={left.wins}
