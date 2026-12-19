@@ -492,6 +492,11 @@ export function WorldLinks({
   const compact = width < 560;
   const step = compact ? 24 : 31;
   const inset = compact ? 96 : 135;
+  // Reserve the rotated watermark in screen pixels, just like the label rows.
+  const markX = ((lateAnchor.x - view.offsetX) * view.scale * width) / 1000;
+  const markY = ((lateAnchor.y - view.offsetY) * height) / view.height;
+  const markUnit = (60 * view.scale * width) / (1000 * view.stretch);
+  const clearance = 23 * markUnit + step / 2 + 5;
   const sorted = anchors.sort((a, b) => a.x - b.x);
   const split = compact
     ? Math.ceil(sorted.length / 2)
@@ -506,15 +511,22 @@ export function WorldLinks({
         const edge = right ? 54 : 0;
         let last = step / 2 + 2 - step;
         return list.map(({ name, x, y }, i) => {
-          const top = Math.max(
-            last + step,
-            Math.min(y, height - step / 2 - 2 - (list.length - i - 1) * step),
-          );
-          last = top;
+          const limit = height - step / 2 - 2 - (list.length - i - 1) * step;
+          let top = Math.max(last + step, Math.min(y, limit));
           const left =
             side < 0
               ? Math.max(inset, Math.min(width / 2 - 3, x - 45))
               : Math.min(width - inset - edge, Math.max(width / 2 + 3, x + 45));
+          if (
+            view.zoom < 2.25 &&
+            Math.abs(top - markY) < clearance &&
+            left - (right ? 0 : inset) < markX + 48 * markUnit + 6 &&
+            left + (right ? inset : 0) > markX - 48 * markUnit - 6
+          ) {
+            const above = markY - clearance;
+            top = above >= last + step ? above : Math.min(limit, markY + clearance);
+          }
+          last = top;
           return (
             <div key={name} className="worldLink" style={{ left: x, top: y }}>
               <i
