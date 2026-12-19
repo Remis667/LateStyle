@@ -2696,15 +2696,18 @@ html:has(.studioFull) {
   }
 }
 
-/* Match the overview frame to the island's proportions, without stretching terrain. */
+/* Keep the map board at the proportions of the desktop reference. */
 .site main.wrap.innerPage:has(.worldEditor) {
   max-width: 1260px;
 }
 .worldEditor .mapStudio:not(.studioFull) .canvas.widescreen {
-  aspect-ratio: 0.8;
+  aspect-ratio: 914 / 850;
 }
 @media (max-width: 960px) {
   .site main.wrap.innerPage:has(.worldEditor) {
     max-width: 670px;
+  }
+  .worldEditor .mapStudio:not(.studioFull) .canvas.widescreen {
+    aspect-ratio: 0.8;
   }
 }
