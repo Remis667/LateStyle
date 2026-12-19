@@ -27,6 +27,7 @@ export function expiration(start: number, term: string) {
 export function parseMedia(platform: string, raw: string, first: string) {
   try {
     const u = new URL(raw.trim());
+    if (u.username || u.password || u.port) return;
     const host = u.hostname.replace(/^(www|m)\./, "");
     const [path, id] = u.pathname.slice(1).split("/");
     if (!["https:", "http:"].includes(u.protocol)) return;
@@ -46,6 +47,13 @@ export function parseMedia(platform: string, raw: string, first: string) {
     )
       return;
     const v = new URL(first.trim());
+    if (
+      !["http:", "https:"].includes(v.protocol) ||
+      v.username ||
+      v.password ||
+      v.port
+    )
+      return;
     const [route, key] = v.pathname.slice(1).split("/");
     const domain = v.hostname.replace(/^(www|m)\./, "");
     const video =

@@ -7,7 +7,6 @@ import {
   Plus,
   X,
   ArrowUpRight,
-  Trash2,
   Play,
   Radio,
   CircleCheck,
@@ -18,17 +17,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useSite } from "./shell";
-import { useSetting } from "./feedback";
-
-const featured = [
-  { id: "Hm5SET1U7uI", ru: "Плавное ВЗП", en: "VZP highlights" },
-  {
-    id: "TeTO4mzjxB8",
-    ru: "Зимний пропуск · запись стрима",
-    en: "Winter pass · stream replay",
-  },
-  { id: "0IUEp7Kj4cg", ru: "GTA 5 RP с Рокси", en: "GTA 5 RP with Roxy" },
-];
 export default function Media() {
   const { t } = useSite();
   const ref = useRef<HTMLDialogElement>(null);
@@ -37,7 +25,6 @@ export default function Media() {
   const [form, edit] = useState(false);
   const [error, warn] = useState("");
   const [platform, choose] = useState("youtube");
-  const [local, saveLocal] = useSetting<Source[]>("media-subscriptions", []);
   const [remote, setRemote] = useState<Clip[]>([]);
   const [notice, message] = useState("");
   const [busy, sending] = useState(false);
@@ -48,25 +35,21 @@ export default function Media() {
     const abort = new AbortController();
     async function update() {
       try {
-        const active = local.filter((s) => s.until > Date.now());
         const result = await fetch("/api/media", {
           signal: abort.signal,
           cache: "no-store",
         });
-        if (!result.ok) throw Error();
-        let data = await result.json();
-        settings(data);
-        if (!data.shared && active.length) {
-          const personal = await fetch("/api/media", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ preview: active }),
-            signal: abort.signal,
-          });
-          if (!personal.ok) throw Error();
-          data = await personal.json();
-        }
+        const data = await result.json();
         if (abort.signal.aborted) return;
+        if (!result.ok || !data.shared) {
+          settings({ shared: false, twitch: false });
+          setRemote([]);
+          message(
+            t("Общая лента временно недоступна", "Public feed unavailable"),
+          );
+          return;
+        }
+        settings(data);
         setRemote(data.clips);
         if (data.partial)
           message(
@@ -83,12 +66,12 @@ export default function Media() {
     update();
     const timer = setInterval(() => {
       if (!document.hidden) update();
-    }, 60000);
+    }, 20000);
     return () => {
       clearInterval(timer);
       abort.abort();
     };
-  }, [open, version, local]);
+  }, [open, version]);
   async function subscribe(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
@@ -102,6 +85,11 @@ export default function Media() {
       });
       const data = await res.json();
       const errors: Record<string, string> = {
+        limit: t(
+          "Слишком много попыток. Попробуй через 10 минут.",
+          "Too many attempts. Try again in 10 minutes.",
+        ),
+        blocked: t("Публикация недоступна.", "Listing unavailable."),
         invalid: t(
           "Проверь ссылки и выбранную площадку",
           "Check the links and platform",
@@ -138,20 +126,9 @@ export default function Media() {
         return;
       }
       const source: Source = data.source;
-      if (!data.shared) {
-        const list = local.filter(
-          (s) => s.until > Date.now() && s.channel !== source.channel,
-        );
-        if (list.length >= 8) {
-          warn(t("Лимит 8 каналов в браузере", "Browser limit of 8 channels"));
-          return;
-        }
-        saveLocal([source, ...list]);
-      }
+      if (!data.shared) throw Error();
       message(
-        (data.shared
-          ? t("В общей ленте до ", "In the public feed until ")
-          : t("В этом браузере до ", "In this browser until ")) +
+        t("В общей ленте до ", "In the public feed until ") +
           new Date(source.until).toLocaleDateString(),
       );
       edit(false);
@@ -164,18 +141,9 @@ export default function Media() {
     }
   }
   const [index, select] = useState(0);
-  const [saved, save] = useSetting<string[]>("media-links", []);
-  const entries = [
-    ...remote.map((v) => ({ id: v.id, ru: v.title, en: v.title })),
-    ...saved.map((id) => ({
-      id,
-      ru: id.startsWith("twitch:") ? id.slice(7) : "Моё видео",
-      en: id.startsWith("twitch:") ? id.slice(7) : "My video",
-    })),
-    ...featured,
-  ].filter((item, i, all) => all.findIndex((v) => v.id === item.id) === i);
+  const entries = remote.map((v) => ({ id: v.id, ru: v.title, en: v.title }));
   useEffect(() => {
-    if (index >= entries.length) select(entries.length - 1);
+    if (index >= entries.length) select(Math.max(0, entries.length - 1));
   }, [index, entries.length]);
   function go(i: number, instant = false) {
     const el = feed.current;
@@ -376,11 +344,11 @@ export default function Media() {
                         "Public listing. No charges or renewals.",
                       )
                     : t(
-                        "Сейчас подписка доступна только в этом браузере. Без оплаты.",
-                        "Browser-only subscription. No charges.",
-                      )}
+                        "Подключение временно недоступно.",
+                        "Channel registration unavailable.",
+                      )}{" "}
                 </small>
-                {platform === "twitch" && mode && !mode.twitch && (
+                {platform === "twitch" && mode && !mode?.twitch && (
                   <small>
                     {t(
                       "Проверка эфиров Twitch пока не подключена.",
@@ -391,16 +359,16 @@ export default function Media() {
                 {error && <p role="alert">{error}</p>}
                 <button
                   disabled={
-                    busy || !mode || (platform === "twitch" && !mode.twitch)
+                    busy ||
+                    !mode?.shared ||
+                    (platform === "twitch" && !mode?.twitch)
                   }
                   className="btn mediaConnect"
                 >
                   <span>
                     {busy
                       ? t("Проверяем…", "Checking…")
-                      : mode?.shared
-                        ? t("Подключить для всех", "Publish to feed")
-                        : t("Подключить для себя", "Subscribe locally")}
+                      : t("Подключить для всех", "Publish to feed")}
                   </span>
                   <ArrowRight size={19} aria-hidden />
                 </button>
@@ -424,6 +392,20 @@ export default function Media() {
                       );
                   }}
                 >
+                  {!entries.length && (
+                    <article>
+                      <h2>
+                        {!mode
+                          ? t("Загрузка…", "Loading…")
+                          : mode.shared
+                            ? t("Публикаций пока нет", "No posts yet")
+                            : t(
+                                "Лента временно недоступна",
+                                "Feed unavailable",
+                              )}
+                      </h2>
+                    </article>
+                  )}
                   {entries.map(({ id, ru, en }, i) => {
                     const twitch = id.startsWith("twitch:"),
                       channel = id.slice(7);
@@ -481,24 +463,6 @@ export default function Media() {
                             {twitch ? "Twitch" : "YouTube"}{" "}
                             <ArrowUpRight size={16} />
                           </a>
-                          {saved.includes(id) &&
-                            !remote.some((v) => v.id === id) && (
-                              <button
-                                className="plain"
-                                aria-label={t(
-                                  "Удалить из ленты",
-                                  "Remove from feed",
-                                )}
-                                onClick={() => {
-                                  save(saved.filter((x) => x !== id));
-                                  requestAnimationFrame(() =>
-                                    go(Math.min(i, entries.length - 2), true),
-                                  );
-                                }}
-                              >
-                                <Trash2 size={17} />
-                              </button>
-                            )}
                         </div>
                       </article>
                     );
@@ -506,10 +470,13 @@ export default function Media() {
                 </div>
                 <div className="mediaBar">
                   <b>
-                    {index + 1} / {entries.length}
+                    {entries.length ? index + 1 : 0} / {entries.length}
                   </b>
                   <small role="status">
-                    {notice || t("Листай вниз", "Scroll down")}
+                    {notice ||
+                      (entries.length > 1
+                        ? t("Листай вниз", "Scroll down")
+                        : "")}
                   </small>
                 </div>
                 <div className="mediaArrows">
