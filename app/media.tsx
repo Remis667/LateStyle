@@ -33,7 +33,11 @@ export default function Media() {
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
+    let running = false;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
     async function update() {
+      if (running || abort.signal.aborted) return;
+      running = true;
       try {
         const result = await fetch("/api/media", {
           signal: abort.signal,
@@ -51,6 +55,12 @@ export default function Media() {
         }
         settings(data);
         setRemote(data.clips);
+        clearTimeout(expiry);
+        if (data.validFor > 0)
+          expiry = setTimeout(() => {
+            setRemote([]);
+            update();
+          }, data.validFor);
         if (data.partial)
           message(
             t(
@@ -61,13 +71,21 @@ export default function Media() {
       } catch {
         if (!abort.signal.aborted)
           message(t("Не удалось обновить ленту", "Feed update failed"));
+      } finally {
+        running = false;
       }
     }
+    const resume = () => {
+      if (!document.hidden) update();
+    };
+    document.addEventListener("visibilitychange", resume);
     update();
     const timer = setInterval(() => {
       if (!document.hidden) update();
     }, 20000);
     return () => {
+      clearTimeout(expiry);
+      document.removeEventListener("visibilitychange", resume);
       clearInterval(timer);
       abort.abort();
     };
@@ -106,10 +124,7 @@ export default function Media() {
           "Для проверки эфиров нужны ключи Twitch на сервере.",
           "Twitch credentials are missing on the server.",
         ),
-        duplicate: t(
-          "Канал уже подключён или список заполнен.",
-          "Channel is already active or the list is full.",
-        ),
+        duplicate: t("Канал уже подключён.", "Channel is already active."),
         storage: t(
           "Общее хранилище недоступно.",
           "Shared storage unavailable.",

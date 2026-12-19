@@ -5,41 +5,58 @@ import {
   type Source,
   type Clip,
 } from "../../../lib/media";
-const store = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const token =
-  process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const shared = !!(store && token);
+import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+const shared = !!process.env.BLOB_READ_WRITE_TOKEN;
+type Row = Source & { clips: Clip[]; next: number };
+type State = {
+  rows: Row[];
+  blocked: string[];
+  limits: Record<string, number[]>;
+};
+const file =
+  "media/" + (process.env.VERCEL_ENV || "local") + "/channels-v1.json";
+async function loadState() {
+  if (!shared) throw Error();
+  const obj = await get(file, { access: "private", useCache: false });
+  const data: State = obj
+    ? await new Response(obj.stream).json()
+    : { rows: [], blocked: [], limits: {} };
+  const now = Date.now();
+  data.rows = data.rows.filter((s) => s.until > now);
+  for (const [ip, times] of Object.entries(data.limits)) {
+    data.limits[ip] = times.filter((t) => t > now - 600000);
+    if (!data.limits[ip].length) delete data.limits[ip];
+  }
+  return { data, etag: obj?.blob.etag };
+}
+async function change<T>(apply: (d: State) => T) {
+  for (let i = 0; i < 5; i++) {
+    const { data, etag } = await loadState();
+    const result = apply(data);
+    if (result === false) return result;
+    try {
+      await put(file, JSON.stringify(data), {
+        access: "private",
+        contentType: "application/json",
+        addRandomSuffix: false,
+        allowOverwrite: !!etag,
+        ifMatch: etag,
+      });
+      return result;
+    } catch (e) {
+      if (etag && !(e instanceof BlobPreconditionFailedError)) throw e;
+    }
+  }
+  throw Error();
+}
 const client = process.env.TWITCH_CLIENT_ID,
   secret = process.env.TWITCH_CLIENT_SECRET;
 const key = process.env.YOUTUBE_API_KEY;
 const params = (p: Record<string, string>) => new URLSearchParams(p).toString();
-async function redis(...args: string[]) {
-  const r = await fetch(store!, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(args),
-    cache: "no-store",
-    signal: AbortSignal.timeout(4000),
-  });
-  const data = await r.json();
-  if (!r.ok || data.error) throw Error();
-  return data.result;
-}
-const root = "late:media:channels:1";
-async function sources(): Promise<Source[]> {
-  if (!shared) throw Error();
-  await redis("ZREMRANGEBYSCORE", root, "-inf", String(Date.now()));
-  return (await redis("ZREVRANGE", root, "0", "49")).map((s: string) =>
-    JSON.parse(s),
-  );
-}
 async function read(url: string, headers?: Record<string, string>) {
   const r = await fetch(url, {
     headers,
-    next: { revalidate: 30 },
+    cache: "no-store",
     signal: AbortSignal.timeout(5000),
     redirect: "error",
   });
@@ -68,15 +85,17 @@ async function channelID(channel: string) {
     /(?:channel_id=|"externalId":"|itemprop="channelId" content=")(UC[\w-]{22})/,
   )?.[1];
 }
-async function uploads(s: Source): Promise<Clip[]> {
+async function uploads(s: Source, firstOnly = false): Promise<Clip[]> {
   const channel = s.channel;
   let videos: Clip[];
   if (key) {
-    const list = await yt("playlistItems", {
-      part: "contentDetails",
-      playlistId: "UU" + channel.slice(2),
-      maxResults: "49",
-    });
+    const list = firstOnly
+      ? []
+      : await yt("playlistItems", {
+          part: "contentDetails",
+          playlistId: "UU" + channel.slice(2),
+          maxResults: "49",
+        });
     const ids = new Set<string>([
       s.first,
       ...list.map(
@@ -140,8 +159,7 @@ async function uploads(s: Source): Promise<Clip[]> {
     .map((v) => (v.id === s.first ? { ...v, time: s.start } : v));
 }
 let auth: { access_token: string; expires: number } | undefined;
-async function streams(names: string[]): Promise<Clip[]> {
-  if (!names.length) return [];
+async function twitchAuth() {
   if (!client || !secret) throw Error();
   if (!auth || auth.expires < Date.now()) {
     const res = await fetch("https://id.twitch.tv/oauth2/token", {
@@ -160,11 +178,19 @@ async function streams(names: string[]): Promise<Clip[]> {
       expires: Date.now() + (a.expires_in - 120) * 1000,
     };
   }
+  return { "Client-ID": client, Authorization: "Bearer " + auth.access_token };
+}
+async function streams(names: string[]): Promise<Clip[]> {
+  if (!names.length) return [];
+  const headers = await twitchAuth();
   const q = new URLSearchParams({ first: "100" });
   names.forEach((n) => q.append("user_login", n));
-  const res = await read("https://api.twitch.tv/helix/streams?" + q, {
-    "Client-ID": client!,
-    Authorization: "Bearer " + auth.access_token,
+  const res = await read(
+    "https://api.twitch.tv/helix/streams?" + q,
+    headers,
+  ).catch((e) => {
+    auth = undefined;
+    throw e;
   });
   return (await res.json()).data.map(
     (v: { user_login: string; title: string; started_at: string }) => ({
@@ -175,43 +201,69 @@ async function streams(names: string[]): Promise<Clip[]> {
   );
 }
 
-const blocked = root + ":blocked";
-function cacheKey(s: Source) {
-  return root + ":uploads:" + s.channel + ":" + s.start;
-}
-async function recent(s: Source): Promise<Clip[]> {
-  const cache = cacheKey(s);
-  const raw = await redis("GET", cache);
-  const previous: Clip[] = raw ? JSON.parse(raw) : [];
-  const lock = cache + ":sync";
-  if (!(await redis("SET", lock, "1", "NX", "EX", key ? "900" : "120")))
-    return previous;
-  try {
-    const latest = await uploads(s);
-    const unique = new Map(previous.map((v) => [v.id, v]));
-    if (key && !latest.some((v) => v.id === s.first)) unique.delete(s.first);
-    for (const v of latest) unique.set(v.id, v);
-    const data = [...unique.values()].sort((a, b) => b.time - a.time);
-    await redis("SET", cache, JSON.stringify(data), "PXAT", String(s.until));
-    return data;
-  } catch (e) {
-    await redis("DEL", lock);
-    if (previous.length) return previous;
-    throw e;
+let live: { names: string; until: number; clips: Promise<Clip[]> } | undefined;
+function current(names: string[]) {
+  const id = JSON.stringify(names);
+  if (!live || live.names !== id || live.until < Date.now()) {
+    const batches = [];
+    for (let i = 0; i < names.length; i += 100)
+      batches.push(streams(names.slice(i, i + 100)));
+    live = {
+      names: id,
+      until: Date.now() + 20000,
+      clips: Promise.all(batches).then((values) => values.flat()),
+    };
   }
+  return live.clips;
 }
-async function feed(list: Source[]) {
-  const hidden = new Set<string>(await redis("SMEMBERS", blocked));
-  const results = await Promise.allSettled([
-    streams(list.filter((s) => s.platform === "twitch").map((s) => s.channel)),
-    ...list.filter((s) => s.platform === "youtube").map(recent),
-  ]);
-  const visible = new Map<string, Clip>();
-  for (const result of results)
-    if (result.status === "fulfilled")
-      for (const v of result.value) {
-        if (!hidden.has(v.id)) visible.set(v.id, v);
+async function sharedFeed() {
+  let { data } = await loadState();
+  let partial = false;
+  const due = data.rows
+    .filter((s) => s.platform === "youtube" && s.next <= Date.now())
+    .sort((a, b) => a.next - b.next)
+    .slice(0, 8);
+  if (due.length) {
+    const updates = await Promise.all(
+      due.map(async (s) => {
+        try {
+          return { s, latest: await uploads(s) };
+        } catch {
+          partial = true;
+          return { s, latest: null };
+        }
+      }),
+    );
+    data = await change((d) => {
+      for (const { s, latest } of updates) {
+        const row = d.rows.find(
+          (r) =>
+            r.channel === s.channel && r.start === s.start && r.next === s.next,
+        );
+        if (!row) continue;
+        row.next = Date.now() + (latest ? (key ? 900000 : 120000) : 60000);
+        if (!latest) continue;
+        const map = new Map(row.clips.map((v) => [v.id, v]));
+        if (key && !latest.some((v) => v.id === s.first)) map.delete(s.first);
+        for (const v of latest) map.set(v.id, v);
+        row.clips = [...map.values()];
       }
+      return d;
+    });
+  }
+  const list = data.rows.filter((s) => s.until > Date.now());
+  const names = list
+    .filter((s) => s.platform === "twitch")
+    .map((s) => s.channel)
+    .sort();
+  const active = await current(names).catch(() => {
+    partial = true;
+    return [];
+  });
+  const hidden = new Set(data.blocked);
+  const visible = new Map<string, Clip>();
+  for (const v of [...active, ...list.flatMap((s) => s.clips)])
+    if (!hidden.has(v.id)) visible.set(v.id, v);
   const clips = [...visible.values()].sort(
     (a, b) =>
       Number(b.id.startsWith("twitch:")) - Number(a.id.startsWith("twitch:")) ||
@@ -219,7 +271,8 @@ async function feed(list: Source[]) {
   );
   return {
     clips,
-    partial: results.some((r) => r.status === "rejected"),
+    expires: list.length ? Math.min(...list.map((s) => s.until)) : 0,
+    partial,
     shared,
     twitch: !!(client && secret),
   };
@@ -228,12 +281,21 @@ const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
 export async function GET() {
   try {
-    return Response.json(await feed(await sources()), {
-      headers: {
-        "Cache-Control": "no-store",
-        "Vercel-CDN-Cache-Control": "s-maxage=5",
+    const result = await sharedFeed();
+    return Response.json(
+      {
+        ...result,
+        validFor: result.expires
+          ? Math.min(2147483647, Math.max(1, result.expires - Date.now()))
+          : 0,
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "no-store",
+          "Vercel-CDN-Cache-Control": "no-store",
+        },
+      },
+    );
   } catch {
     return fail("storage", 503);
   }
@@ -267,20 +329,16 @@ export async function POST(req: Request) {
     req.headers.get("x-vercel-forwarded-for") ||
     req.headers.get("x-forwarded-for") ||
     "local";
-  const bucket =
-    root +
-    ":limit:" +
-    createHash("sha256").update(ip.split(",")[0]).digest("hex");
+
+  const bucket = createHash("sha256").update(ip.split(",")[0]).digest("hex");
   try {
-    if (
-      (await redis(
-        "EVAL",
-        "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],600) end; return n",
-        "1",
-        bucket,
-      )) > 8
-    )
-      return fail("limit", 429);
+    const allowed = await change((d) => {
+      const times = (d.limits[bucket] ??= []);
+      if (times.length >= 8) return false;
+      times.push(Date.now());
+      return true;
+    });
+    if (!allowed) return fail("limit", 429);
   } catch {
     return fail("storage", 503);
   }
@@ -296,14 +354,14 @@ export async function POST(req: Request) {
     if (platform === "youtube") {
       s.channel = await channelID(parsed.channel);
       if (!/^UC[\w-]{22}$/.test(s.channel)) return fail("channel");
-      initial = await uploads(s);
+      initial = await uploads(s, true);
       if (!initial.some((v) => v.id === s.first)) return fail("video");
     } else {
       if (!client || !secret) return fail("twitch", 503);
-      await streams([s.channel]);
+      const headers = await twitchAuth();
       const res = await read(
         "https://api.twitch.tv/helix/users?login=" + s.channel,
-        { "Client-ID": client, Authorization: "Bearer " + auth!.access_token },
+        headers,
       );
       if (!(await res.json()).data.length) return fail("channel");
     }
@@ -312,30 +370,19 @@ export async function POST(req: Request) {
   }
 
   try {
-    const script = `
- redis.call('ZREMRANGEBYSCORE',KEYS[1],'-inf',ARGV[5])
- if redis.call('SISMEMBER',KEYS[2],ARGV[2]..':'..ARGV[1])==1 or redis.call('SISMEMBER',KEYS[2],ARGV[6])==1 then return -1 end
- local rows=redis.call('ZRANGE',KEYS[1],0,-1)
- if #rows>=50 then return 0 end
- for _,v in ipairs(rows) do local s=cjson.decode(v)
- if s.channel==ARGV[1] and s.platform==ARGV[2] then return 0 end end
- if ARGV[2]=='youtube' then redis.call('SET',KEYS[3],ARGV[7],'PXAT',ARGV[3]) end
- return redis.call('ZADD',KEYS[1],ARGV[3],ARGV[4])`;
-    const result = await redis(
-      "EVAL",
-      script,
-      "3",
-      root,
-      blocked,
-      cacheKey(s),
-      s.channel,
-      platform,
-      String(s.until),
-      JSON.stringify(s),
-      String(start),
-      s.first,
-      JSON.stringify(initial),
-    );
+    const result = await change((d) => {
+      if (
+        d.blocked.includes(platform + ":" + s.channel) ||
+        d.blocked.includes(s.first)
+      )
+        return -1;
+      if (
+        d.rows.some((r) => r.platform === platform && r.channel === s.channel)
+      )
+        return 0;
+      d.rows.push({ ...s, clips: initial, next: start + 120000 });
+      return 1;
+    });
     if (result === -1) return fail("blocked", 403);
     if (!result) return fail("duplicate", 409);
     return Response.json({ source: s, shared: true }, { status: 201 });
@@ -357,28 +404,26 @@ export async function DELETE(req: Request) {
   )
     return fail("forbidden", 403);
   if (!shared) return fail("storage", 503);
-  const { video, platform, channel } =
+  const { video, platform, channel, block } =
     (await req.json().catch(() => null)) || {};
   try {
     if (typeof video === "string" && /^[\w-]{11}$/.test(video)) {
-      await redis("SADD", blocked, video);
+      await change((d) => {
+        if (!d.blocked.includes(video)) d.blocked.push(video);
+      });
     } else if (
       typeof channel === "string" &&
       ((platform === "youtube" && /^UC[\w-]{22}$/.test(channel)) ||
         (platform === "twitch" && /^[a-z0-9_]{2,25}$/.test(channel)))
     ) {
-      await redis(
-        "EVAL",
-        `redis.call('SADD',KEYS[2],ARGV[1]..':'..ARGV[2])
- for _,v in ipairs(redis.call('ZRANGE',KEYS[1],0,-1)) do local s=cjson.decode(v)
- if s.platform==ARGV[1] and s.channel==ARGV[2] then redis.call('ZREM',KEYS[1],v) end end
- return 1`,
-        "2",
-        root,
-        blocked,
-        platform,
-        channel,
-      );
+      await change((d) => {
+        // Remove the channel and prevent re-registration.
+        d.rows = d.rows.filter(
+          (r) => r.platform !== platform || r.channel !== channel,
+        );
+        const id = platform + ":" + channel;
+        if (block !== false && !d.blocked.includes(id)) d.blocked.push(id);
+      });
     } else return fail("invalid");
     return Response.json({ removed: true });
   } catch {
