@@ -11,6 +11,7 @@ import {
 import Picker from "./picker";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
+  Eraser,
   ArrowUpRight,
   LocateFixed,
   Undo2,
@@ -44,6 +45,7 @@ import {
   defaults,
   type Point,
 } from "./drawing";
+const ERASER = 5;
 type Snapshot = { points: Point[]; selected: number };
 type Drag = {
   pointer: number;
@@ -434,6 +436,7 @@ function Draft({
   const [conflict, reportConflict] = useState(false);
   const [confirm, ask] = useState<"clear" | "replace" | null>(null);
   const drag = useRef<Drag | null>(null);
+  const erasing = useRef<{ pointer: number; remaining: Point[] } | null>(null);
   const [preview, move] = useState<Point[]>();
   const [help, showHelp] = useState(false);
   const revision = useRef(0);
@@ -554,6 +557,7 @@ function Draft({
   useLayoutEffect(() => {
     if (activeKey.current === storageKey) return;
     activeKey.current = storageKey;
+    erasing.current = null;
     setRouteId(undefined);
     ask(null);
     revision.current++;
@@ -576,6 +580,7 @@ function Draft({
     t("Зона", "Zone"),
     t("Карандаш", "Pencil"),
     t("Мышь", "Mouse"),
+    t("Ластик", "Eraser"),
   ];
   const groups = [
     t("Позиции", "Positions"),
@@ -604,6 +609,7 @@ function Draft({
       "Перетаскивайте карту или элементы. Колесо меняет масштаб.",
       "Drag the map or items. Scroll to zoom.",
     ),
+    t("Нажмите или проведите по объектам, чтобы стереть их.", "Click or drag over objects to erase them."),
   ];
   useEffect(() => {
     onRisk(failed);
@@ -756,7 +762,7 @@ function Draft({
       ? Math.min(800, size / view.scale)
       : size;
   function add(x: number, y: number) {
-    if (tool === MOUSE) return;
+    if (tool === MOUSE || tool === ERASER) return;
     const point: Point = { x, y, tool, size: drawSize, color: ink };
     if (tool === 1) {
       point.routeId = activeRoute ? routeId : crypto.randomUUID();
@@ -775,6 +781,17 @@ function Draft({
       x: view.offsetX + (((e.clientX - r.left) * spanX) / r.width - extraX) / view.scale,
       y: view.offsetY + ((e.clientY - r.top) * 1000) / r.height / view.scale,
     };
+  }
+  // Hit-test the rendered SVG so zoom and marker sizes stay in sync.
+  function eraseAt(e: React.PointerEvent<HTMLButtonElement>) {
+    const batch = erasing.current;
+    if (!batch || batch.pointer !== e.pointerId) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-index]");
+    if (!el || !e.currentTarget.contains(el)) return;
+    const item = (preview ?? points)[Number(el.getAttribute("data-index"))];
+    if (!item) return;
+    batch.remaining = batch.remaining.filter(p => p !== item);
+    move(batch.remaining);
   }
   function extend(e: React.PointerEvent<HTMLButtonElement>) {
     const line = stroke.current;
@@ -847,8 +864,8 @@ function Draft({
       )}
 
       <div className="filters tools">
-        {[MOUSE, 0, 1, PEN, ZONE].map((i) => {
-          const Icon = icons[i];
+        {[MOUSE, 0, 1, PEN, ZONE, ERASER].map((i) => {
+          const Icon = i === ERASER ? Eraser : icons[i];
           return (
             <button
               key={i}
@@ -983,7 +1000,7 @@ function Draft({
             <div className={forgeSource ? "forgeCanvas" : undefined}>
               <button
                 ref={canvas}
-                data-mouse={tool === MOUSE}
+                data-mouse={tool === ERASER ? "erase" : tool === MOUSE}
                 className={
                   forgeSource ? "canvas widescreen" : "canvas widescreen legacyBoard"
                 }
@@ -996,6 +1013,7 @@ function Draft({
                     touches.current.add(e.pointerId);
                     if (touches.current.size > 1) {
                       pendingTap.current = null;
+                      erasing.current = null;
                       stroke.current = null;
                       drag.current = null;
                       move(undefined);
@@ -1013,6 +1031,12 @@ function Draft({
                     return;
                   }
                   if (e.button !== 0) return;
+                  if (tool === ERASER && e.isPrimary) {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    erasing.current = { pointer: e.pointerId, remaining: points };
+                    eraseAt(e);
+                    return;
+                  }
                   if (tool !== MOUSE) {
                     if (!e.isPrimary) return;
                     const { x, y } = position(e);
@@ -1056,6 +1080,7 @@ function Draft({
                   set({ ...current, selected: index });
                 }}
                 onPointerMove={(e) => {
+                  if (erasing.current) return eraseAt(e);
                   if (
                     touches.current.has(e.pointerId) &&
                     touches.current.size === 1 &&
@@ -1069,6 +1094,7 @@ function Draft({
                   else if (forgeSource) view.pan(e);
                 }}
                 onPointerCancel={(e) => {
+                  erasing.current = null;
                   touches.current.delete(e.pointerId);
                   pendingTap.current = null;
                   stroke.current = null;
@@ -1084,6 +1110,13 @@ function Draft({
                       pendingTap.current = null;
                       return;
                     }
+                  }
+                  if (erasing.current?.pointer === e.pointerId) {
+                    const { remaining } = erasing.current;
+                    erasing.current = null;
+                    move(undefined);
+                    if (remaining.length !== points.length) commit({ points: remaining, selected: -1 });
+                    return;
                   }
                   if (stroke.current?.pointer === e.pointerId) {
                     extend(e);
@@ -1202,7 +1235,7 @@ function Draft({
                     wide={!!forgeSource}
                     scale={view.scale}
                     selected={selected}
-                    interactive={tool === MOUSE}
+                    interactive={tool === MOUSE || tool === ERASER}
                   />
                 </svg>
               </button>
