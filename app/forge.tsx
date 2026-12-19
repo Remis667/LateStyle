@@ -10,7 +10,7 @@ import {
 } from "react";
 
 // Asset id, spawn pixel on the local overview, and original Forge coordinates.
-const spawns: Record<string, [number, number, number, number, number, number]> =
+export const spawns: Record<string, [number, number, number, number, number, number]> =
   {
     Мусорка: [0, 1628, 3614, -485.96422142214215, -1694.9679342934287, 6],
     "Тупик Миррор": [1, 2279, 3213, 1344.8047929792979, -568.0974347434737, 6],

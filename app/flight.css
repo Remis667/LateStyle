@@ -1,0 +1,229 @@
+dialog.lateFlight[open] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: #101318;
+  color: #fafafa;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  animation: none;
+  font: 500 13px/1.4 var(--heading);
+  touch-action: none;
+  user-select: none;
+}
+.lateFlight canvas,
+.flightLabels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline: 0;
+  touch-action: none;
+}
+.lateFlight canvas {
+  cursor: grab;
+}
+.lateFlight canvas:active {
+  cursor: grabbing;
+}
+.flightLabels {
+  pointer-events: none;
+  overflow: hidden;
+}
+.flightLabels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre-line;
+  text-align: center;
+  font-weight: 750;
+  font-size: 11px;
+  background: #101215ca;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.flightTop,
+.flightTools,
+.flightBottom {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.flightTop {
+  top: max(14px, env(safe-area-inset-top));
+}
+.flightTools {
+  top: 84px;
+  flex-direction: column;
+  align-items: flex-start;
+  right: auto;
+}
+.flightBottom {
+  bottom: max(14px, env(safe-area-inset-bottom));
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.lateFlight button,
+.flightTitle,
+.flightTime,
+.flightHint,
+.flightImport,
+.flightStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #111316ec;
+  border: 1px solid #ffffff24;
+  color: #fff;
+  box-shadow: 0 4px 20px #0002;
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-height: 42px;
+  pointer-events: auto;
+  font-weight: 600;
+}
+.lateFlight button,
+.flightImport {
+  cursor: pointer;
+}
+.lateFlight button:hover,
+.flightImport:hover,
+.flightImport:focus-within {
+  background: #323437;
+}
+.lateFlight button[aria-pressed="true"] {
+  background: #fafafa;
+  color: #161616;
+}
+.lateFlight svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.flightTitle,
+.flightHint {
+  display: block;
+  pointer-events: none;
+}
+.flightTitle b {
+  display: block;
+  font-size: 15px;
+}
+.flightTitle small,
+.flightHint span {
+  color: #bbb;
+}
+.flightTime {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.flightTime input {
+  width: clamp(80px, 14vw, 180px);
+  accent-color: white;
+}
+.flightImport {
+  position: relative;
+  overflow: hidden;
+}
+.flightImport input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.flightPad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  touch-action: none;
+}
+.flightPad button {
+  padding: 10px 13px;
+  touch-action: none;
+}
+.lateFlight .flightStatus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 80%;
+  width: max-content;
+}
+@media (max-width: 700px), (max-height: 520px) {
+  .flightTop,
+  .flightBottom {
+    left: 8px;
+    right: 8px;
+  }
+  .flightTop {
+    top: 8px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .flightTitle,
+  .flightTime,
+  .flightHint,
+  .flightImport,
+  .lateFlight button {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .flightTools {
+    top: 75px;
+    left: 8px;
+    gap: 4px;
+  }
+  .flightTools span,
+  .flightHint span {
+    display: none;
+  }
+  .flightImport {
+    width: 40px;
+    white-space: nowrap;
+    color: transparent;
+  }
+  .flightImport svg {
+    color: white;
+  }
+  .flightBottom {
+    bottom: 8px;
+  }
+  .flightHint {
+    max-width: 48%;
+  }
+  .flightTime {
+    margin-left: auto;
+  }
+}
+@media (max-width: 520px) {
+  .flightTime {
+    position: absolute;
+    right: 0;
+    top: 67px;
+  }
+  .flightTitle {
+    flex: 1;
+  }
+  .flightTitle small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 420px) {
+  .flightHint {
+    display: none;
+  }
+  .flightPad {
+    margin-left: auto;
+  }
+}

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { branding } from "./branding";
 import { Callouts } from "./callouts";
 import { guides } from "../lib/callouts";
@@ -45,6 +46,14 @@ import {
   defaults,
   type Point,
 } from "./drawing";
+const Flight = lazy(() => import("./flight").catch(() => ({
+  default: function FlightUnavailable({close}: {close: () => void}) {
+    const { t } = useSite();
+    return <button className="plain" onClick={close}>
+      {t("3D недоступен · Закрыть", "3D unavailable · Close")}
+    </button>;
+  },
+})));
 const ERASER = 5;
 type Snapshot = { points: Point[]; selected: number };
 type Drag = {
@@ -408,6 +417,7 @@ function Draft({
   const { t } = useSite();
   const notify = useNotify();
   const world = !!worldPhase;
+  const [flying, setFlying] = useState(false);
   const [destination, setDestination] = useState(-1);
   const storageKey = world && destination >= 0
     ? "draft-world-area-v1-" + locations[destination].key + "-" + worldPhase!.phase
@@ -532,6 +542,7 @@ function Draft({
     }
     function down(e: KeyboardEvent) {
       if (
+        document.querySelector("dialog[open]") ||
         e.code !== "Space" ||
         !canvas.current?.matches(":hover") ||
         e.target instanceof HTMLInputElement
@@ -678,6 +689,7 @@ function Draft({
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
+      if (flying) return;
       if (
         e.key === "Escape" &&
         tool === 1 &&
@@ -828,6 +840,7 @@ function Draft({
         </button>
       </div>
     );
+  const area = world ? destination : map;
   const displayed = preview ?? points;
   const logo = branding(!world && forgeSource ? maps[map] : "");
   const logoHeight = logo.size * (forgeSource ? 16 / 9 : 1);
@@ -931,6 +944,19 @@ function Draft({
         </div>
       </div>
       <div className="mapZoom">
+        {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" && locations[area] && (
+          <button type="button" className="btn" onClick={() => setFlying(true)}>
+            Code Walker 3D · β
+          </button>
+        )}
+        {flying && locations[area] && (
+          <Suspense fallback={<button className="plain" onClick={() => setFlying(false)}>
+            {t("Загрузка 3D · Отменить", "Loading 3D · Cancel")}
+          </button>}>
+            <Flight name={maps[area]} world={world} points={points}
+              close={() => setFlying(false)} />
+          </Suspense>
+        )}
         {tool === 1 && (
           <button
             type="button"
