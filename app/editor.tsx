@@ -944,11 +944,6 @@ function Draft({
         </div>
       </div>
       <div className="mapZoom">
-        {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" && locations[area] && (
-          <button type="button" className="btn" onClick={() => setFlying(true)}>
-            Code Walker 3D · β
-          </button>
-        )}
         {flying && locations[area] && (
           <Suspense fallback={<button className="plain" onClick={() => setFlying(false)}>
             {t("Загрузка 3D · Отменить", "Loading 3D · Cancel")}
@@ -992,7 +987,7 @@ function Draft({
                 top: 10,
                 left: 10,
                 zIndex: 3,
-                maxWidth: "calc(100% - 74px)",
+                maxWidth: "calc(100% - 112px)",
               }}>
                 <Picker<number>
             label={t("Перейти к ВЗП", "Go to match area")}
@@ -1023,6 +1018,21 @@ function Draft({
             >
               {expanded ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
             </button>
+            {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" && locations[area] && (
+              <button
+                type="button"
+                className="plain mapExpand"
+                style={{
+                  top: 16, right: 60, width: 32, height: 32, minHeight: 32,
+                  fontSize: 11, color: "#ccc", borderColor: "#ffffff30",
+                }}
+                title="CodeWalker 3D · β"
+                aria-label={t("Открыть CodeWalker 3D", "Open CodeWalker 3D")}
+                onClick={() => setFlying(true)}
+              >
+                3D
+              </button>
+            )}
             <div className={forgeSource ? "forgeCanvas" : undefined}>
               <button
                 ref={canvas}
