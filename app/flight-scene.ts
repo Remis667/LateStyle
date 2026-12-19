@@ -4,8 +4,9 @@ import { blocks } from "../lib/flight-blocks";
 import { guides } from "../lib/callouts";
 import { sites, spawns } from "./forge";
 import type { Point } from "./drawing";
-import { collision } from "./collision";
+import { loadArea, type LocalScene } from "./walker";
 
+export type Probe = { name: string; coords: string };
 export function createFlight(
   canvas: HTMLCanvasElement,
   name: string,
@@ -13,6 +14,7 @@ export function createFlight(
   points: Point[],
   ready: () => void,
   error: () => void,
+  inspect: (probe?: Probe) => void,
 ) {
   const [id, , , east, north, base] = spawns[name];
   const site = sites.find((s) => s.name === name)!;
@@ -192,7 +194,11 @@ export function createFlight(
   );
   roof.receiveShadow = true;
   scene.add(body, roof);
-  let imported: T.Mesh<T.BufferGeometry, T.MeshLambertMaterial> | undefined;
+  let imported: LocalScene | undefined;
+  let altitude = (x: number, z: number) => 0;
+  let terrain = false;
+  let buildings = false;
+  let collisions = false;
   const overlay = document.createElement("canvas");
   overlay.width = 1664;
   overlay.height = 976;
@@ -332,13 +338,22 @@ export function createFlight(
   function home() {
     yaw = 0;
     pitch = -0.72;
-    camera.position.set(0, W * 0.225, H * 0.43);
+    camera.position.set(
+      0,
+      W * 0.225 + Math.max(0, altitude(0, H * 0.43)),
+      H * 0.43,
+    );
     orient();
     invalidate();
   }
   function bound() {
     camera.position.x = T.MathUtils.clamp(camera.position.x, -W * 0.5, W * 0.5);
-    camera.position.y = T.MathUtils.clamp(camera.position.y, 1.7, W * 0.85);
+    const level = altitude(camera.position.x, camera.position.z);
+    camera.position.y = T.MathUtils.clamp(
+      camera.position.y,
+      level + 1.7,
+      Math.max(W * 0.85, level + W * 0.4),
+    );
     camera.position.z = T.MathUtils.clamp(
       camera.position.z,
       -H * 0.55,
@@ -519,10 +534,27 @@ export function createFlight(
         camera,
       );
       const hit = ray.intersectObjects(
-        imported ? [imported, floor] : [body, floor],
-        false,
+        imported
+          ? [
+              ...(buildings ? [imported.root] : []),
+              ...(collisions ? [imported.bounds] : []),
+              ...(floor.visible ? [floor] : []),
+            ]
+          : [body, floor],
+        true,
       )[0];
       if (hit) {
+        if (imported) {
+          const values = [east + hit.point.x, north - hit.point.z];
+          if (hit.object !== floor || terrain)
+            values.push(imported.ground + hit.point.y);
+          inspect({
+            name:
+              hit.object.userData.archetypes?.[hit.instanceId ?? 0] ??
+              hit.object.name,
+            coords: values.map((n) => n.toFixed(2)).join(", "),
+          });
+        }
         pin.position.copy(hit.point);
         pin.position.y += 0.12;
         pin.visible = true;
@@ -550,17 +582,87 @@ export function createFlight(
   resize();
   home();
   setTime(14);
-  function clearImport() {
-    if (imported) {
-      scene.remove(imported);
-      imported.geometry.dispose();
-      imported.material.dispose();
-      imported = undefined;
+  const originalLabels = labels.map((label) => label.at.y);
+  // PlaneGeometry is XY before its -90 degree rotation. Z is the new elevation.
+  function updateGround() {
+    const sample = terrain ? imported?.height : undefined;
+    const datum = imported?.ground ?? 0;
+    altitude = sample ? (x, z) => sample(east + x, north - z) - datum : () => 0;
+    const relief = (
+      plane: typeof floor | typeof marks,
+      w: number,
+      h: number,
+      cols: number,
+      rows: number,
+    ) => {
+      plane.geometry.dispose();
+      plane.geometry = new T.PlaneGeometry(
+        w,
+        h,
+        sample ? cols : 1,
+        sample ? rows : 1,
+      );
+      if (!sample) return;
+      const p = plane.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++)
+        p.setZ(i, altitude(p.getX(i), -p.getY(i)));
+      plane.geometry.computeVertexNormals();
+    };
+    relief(floor, W, H, 208, 122);
+    relief(marks, W, H, 208, 122);
+    relief(out, W * 4, H * 4, 160, 96);
+    // Cut the centre from the lower resolution surround to prevent it
+    // from clipping through the surface on steep slopes.
+    if (sample) {
+      const keep: number[] = [];
+      const idx = out.geometry.index!;
+      for (let i = 0; i < idx.count; i += 3) {
+        const tri = i / 3,
+          col = Math.floor(tri / 2) % 160,
+          row = Math.floor(tri / 320);
+        if (col < 60 || col >= 100 || row < 36 || row >= 60)
+          keep.push(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+      }
+      out.geometry.setIndex(keep);
     }
-    body.visible = roof.visible = true;
-    renderer.shadowMap.needsUpdate = true;
+    for (const [i, label] of labels.entries())
+      label.at.y = originalLabels[i] + altitude(label.at.x, label.at.z);
+    bound();
+  }
+  function refresh() {
+    if (imported) {
+      imported.root.visible = buildings;
+      imported.bounds.visible = collisions;
+      floor.visible = true;
+      // With survey meshes only, keep the map below the geometry.
+      if (!terrain && collisions) {
+        floor.position.y = -Math.max(1, W * 0.012);
+        out.position.y = floor.position.y - 0.08;
+      } else {
+        floor.position.y = 0;
+        out.position.y = -0.08;
+      }
+    }
     pin.visible = false;
+    inspect();
+    renderer.shadowMap.needsUpdate = true;
     invalidate();
+  }
+  function release() {
+    if (!imported) return;
+    scene.remove(imported.root, imported.bounds);
+    imported.dispose();
+    imported = undefined;
+  }
+  function clearImport() {
+    release();
+    terrain = buildings = collisions = false;
+    body.visible = roof.visible = floor.visible = true;
+    floor.position.y = 0;
+    out.position.y = -0.08;
+    updateGround();
+    refresh();
+    home();
   }
   return {
     home,
@@ -568,6 +670,7 @@ export function createFlight(
     control,
     clearImport,
     clearPin() {
+      inspect();
       pin.visible = false;
       invalidate();
     },
@@ -576,23 +679,47 @@ export function createFlight(
       tagLayer.hidden = !value;
       invalidate();
     },
-    load(xml: string) {
-      const geometry = collision(xml, east, north, W * 0.55);
-      clearImport();
-      imported = new T.Mesh(
-        geometry,
-        new T.MeshLambertMaterial({
-          side: T.DoubleSide,
-          color: 0xc1c5cb,
-          flatShading: true,
-        }),
+    async load(
+      files: File[],
+      signal: AbortSignal,
+      progress: (s: string) => void,
+    ) {
+      const next = await loadArea(
+        files,
+        east,
+        north,
+        W * 0.72,
+        renderer,
+        signal,
+        progress,
       );
-      imported.castShadow = imported.receiveShadow = true;
+      if (disposed || signal.aborted) {
+        next.dispose();
+        throw Error("cancel");
+      }
+      release();
+      imported = next;
+      scene.add(next.root, next.bounds);
+      terrain = next.report.terrain;
+      buildings = !!next.report.objects;
+      collisions = !buildings && !!next.report.collisions;
       body.visible = roof.visible = false;
-      scene.add(imported);
+      updateGround();
+      refresh();
       home();
+      return next.report;
+    },
+    layers(layer: "terrain" | "buildings" | "collisions", active: boolean) {
+      if (layer === "terrain") {
+        terrain = active;
+        updateGround();
+      }
+      if (layer === "buildings") buildings = active;
+      if (layer === "collisions") collisions = active;
+      refresh();
     },
     dispose() {
+      release();
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();

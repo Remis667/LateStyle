@@ -227,3 +227,135 @@ dialog.lateFlight[open] {
     margin-left: auto;
   }
 }
+
+.lateFlight .localArea {
+  position: absolute;
+  z-index: 4;
+  right: 16px;
+  top: 84px;
+  width: min(355px, calc(100% - 32px));
+  max-height: calc(100% - 108px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px 18px;
+  background: #121416f7;
+  border-radius: 16px;
+  color: #fff;
+  border: 1px solid #ffffff32;
+  box-shadow: 0 20px 55px #0005;
+  touch-action: pan-y;
+}
+.localArea .localHead,
+.localArea .fileRow,
+.localArea .localLayer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.localArea .localHead {
+  justify-content: space-between;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.localArea .localHead button {
+  padding: 5px;
+  min-height: 32px;
+}
+.localArea p,
+.localArea .localCoord,
+.localStats span,
+.localArea small {
+  color: #bec2c8;
+  line-height: 1.5;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.localArea .localCoord {
+  font-size: 11px;
+  margin-top: 4px;
+}
+.localArea .flightImport {
+  width: auto;
+  flex: 1;
+  justify-content: center;
+  color: white;
+}
+.localArea .flightImport:first-child {
+  background: #eee;
+  color: #161616;
+}
+.localArea .flightImport svg {
+  color: inherit;
+}
+.localArea details {
+  margin: 14px 0;
+  color: #ddd;
+  font-size: 12px;
+}
+.localArea summary {
+  cursor: pointer;
+}
+.localArea p[role="alert"] {
+  color: #ffb19e;
+}
+.localArea .localStats {
+  display: grid;
+  gap: 3px;
+  border-block: 1px solid #ffffff23;
+  padding: 12px 0;
+  margin: 12px 0;
+}
+.localArea .localLayer {
+  min-height: 34px;
+  cursor: pointer;
+}
+.localArea .localLayer input {
+  accent-color: white;
+  width: 16px;
+  height: 16px;
+}
+.localArea small {
+  margin-left: auto;
+}
+.localArea > button {
+  margin-top: 12px;
+  width: 100%;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px), (max-height: 480px) {
+  .lateFlight .localArea {
+    top: 8px;
+    right: 8px;
+    max-height: calc(100% - 16px);
+    width: min(360px, calc(100% - 16px));
+  }
+}
+
+.lateFlight .flightProbe {
+  position: absolute;
+  right: 16px;
+  bottom: 122px;
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #141619ed;
+  max-width: min(360px, calc(100% - 80px));
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.flightProbe span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #ddd;
+  margin-top: 3px;
+}
+@media (max-height: 480px) {
+  .lateFlight .flightProbe {
+    bottom: 10px;
+    left: 10px;
+    right: auto;
+    max-width: 50%;
+  }
+}

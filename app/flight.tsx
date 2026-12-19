@@ -6,6 +6,8 @@ import {
   Layers,
   Sun,
   FileUp,
+  FolderOpen,
+  Database,
   X,
   ArrowUp,
   ArrowDown,
@@ -13,11 +15,16 @@ import {
   ChevronsUp,
   ChevronsDown,
 } from "lucide-react";
-import { createFlight } from "./flight-scene";
+import { createFlight, type Probe } from "./flight-scene";
 import { useSite } from "./shell";
 import type { Point } from "./drawing";
 import "./flight.css";
 
+import { usable, type Report } from "./walker";
+import { spawns } from "./forge";
+
+// Browser File references live only in this tab. Never persist the user's assets.
+const library = new Map<string, File[]>();
 type Props = {
   name: string;
   points: Point[];
@@ -31,9 +38,65 @@ export default function Flight({ name, world, points, close }: Props) {
   const engine = useRef<ReturnType<typeof createFlight> | null>(null);
   const [hour, time] = useState(14),
     [labels, show] = useState(true),
-    [asset, file] = useState(""),
+    [asset, file] = useState<Report>(),
+    [panel, expand] = useState(false),
+    [reading, busy] = useState(""),
+    [visible, toggle] = useState({
+      terrain: false,
+      buildings: false,
+      collisions: false,
+    }),
     [message, note] = useState("");
   const [state, status] = useState<"loading" | "ready" | "error">("loading");
+  const [probe, inspect] = useState<Probe>();
+  const pending = useRef<AbortController | null>(null);
+  async function selectFiles(selected: File[], auto = false) {
+    const api = engine.current;
+    if (!api) return;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    busy(t("Чтение…", "Reading…"));
+    note("");
+    try {
+      const files = usable(selected);
+      const report = await api.load(files, request.signal, busy);
+      if (request.signal.aborted) return;
+      library.set(name, files);
+      file(report);
+      toggle({
+        terrain: report.terrain,
+        buildings: !!report.objects,
+        collisions: !!report.collisions && !report.objects,
+      });
+      if (!auto) expand(true);
+    } catch (err) {
+      if (request.signal.aborted) return;
+      if (auto) library.delete(name);
+      expand(true);
+      note(
+        err instanceof Error && err.message === "models"
+          ? t(
+              "В YMAP есть объекты, но модели не найдены. Добавьте соответствующие YDR или YDD и YTYP в формате XML.",
+              "Objects found, but no models. Include matching YDR or YDD and YTYP XML files.",
+            )
+          : t(
+              "Нет подходящих данных рядом с этой точкой. Проверьте координаты, форматы и размер файлов.",
+              "No usable data near this location. Check coordinates, file types and sizes.",
+            ),
+      );
+    } finally {
+      if (pending.current === request) {
+        busy("");
+        pending.current = null;
+      }
+    }
+  }
+  function cancel() {
+    pending.current?.abort();
+    pending.current = null;
+    busy("");
+  }
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
@@ -50,12 +113,16 @@ export default function Flight({ name, world, points, close }: Props) {
         points,
         () => status("ready"),
         fail,
+        inspect,
       );
+      const cached = library.get(name);
+      if (cached) void selectFiles(cached, true);
       element.focus({ preventScroll: true });
     } catch {
       fail();
     }
     return () => {
+      pending.current?.abort();
       document.body.style.overflow = last;
       engine.current?.dispose();
       engine.current = null;
@@ -70,7 +137,8 @@ export default function Flight({ name, world, points, close }: Props) {
       aria-label={name + " 3D"}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (panel) expand(false);
+        else close();
       }}
     >
       <canvas
@@ -87,9 +155,9 @@ export default function Flight({ name, world, points, close }: Props) {
         <div className="flightTitle">
           <b>{name}</b>
           <small>
-            Code Walker β ·{" "}
+            Late 3D ·{" "}
             {asset
-              ? t("Коллизии YBN", "YBN collision")
+              ? t("Локальная сцена", "Local scene")
               : t("Схема · высоты примерные", "Schematic · estimated heights")}
           </small>
         </div>
@@ -137,57 +205,173 @@ export default function Flight({ name, world, points, close }: Props) {
           <MapPinOff />
           <span>{t("Убрать метку", "Clear pin")}</span>
         </button>
-        {asset ? (
-          <button
-            title={asset}
-            onClick={() => {
-              engine.current?.clearImport();
-              file("");
-            }}
-          >
-            <X />
-            YBN
-          </button>
-        ) : (
-          <label
-            className="flightImport"
-            title={t(
-              "Локальный экспорт коллизий CodeWalker .ybn.xml, до 12 МБ",
-              "Local CodeWalker collision export .ybn.xml, up to 12 MB",
-            )}
-          >
-            <FileUp />
-            YBN XML
-            <input
-              type="file"
-              aria-label="CodeWalker .ybn.xml"
-              accept=".xml"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (!f) return;
-                const api = engine.current;
-                if (!api) return;
-                try {
-                  if (f.size > 12 * 1024 * 1024) throw Error();
-                  const xml = await f.text();
-                  if (api !== engine.current) return;
-                  api.load(xml);
-                  file(f.name);
-                  note("");
-                } catch {
-                  note(
-                    t(
-                      "Нужен .ybn.xml до 12 МБ с треугольниками этой локации в мировых координатах.",
-                      "Choose a .ybn.xml up to 12 MB with triangles for this area in world coordinates.",
-                    ),
-                  );
-                }
-              }}
-            />
-          </label>
-        )}
+        <button
+          title={t("Данные CodeWalker", "CodeWalker files")}
+          aria-expanded={panel}
+          onClick={() => expand(!panel)}
+        >
+          <Database />
+          <span>CodeWalker</span>
+        </button>
       </div>
+      {panel && (
+        <section
+          className="localArea"
+          aria-label={t("Данные локации", "Area data")}
+        >
+          <div className="localHead">
+            <b>{t("Данные локации", "Area data")}</b>
+            <button
+              aria-label={t("Свернуть", "Collapse")}
+              onClick={() => expand(false)}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="localCoord">
+            {name} · X {spawns[name][3].toFixed(1)} · Y{" "}
+            {spawns[name][4].toFixed(1)}
+          </div>
+          <p>
+            {t(
+              "Выберите папку с экспортом CodeWalker. Файлы читаются на этом устройстве и доступны до перезагрузки вкладки.",
+              "Choose your CodeWalker export. Files stay on this device until you reload the tab.",
+            )}
+          </p>
+          <div className="fileRow">
+            {[true, false].map((folder) => (
+              <label className="flightImport" key={String(folder)}>
+                {folder ? <FolderOpen /> : <FileUp />}
+                {folder ? t("Папка", "Folder") : t("Файлы", "Files")}
+                <input
+                  type="file"
+                  multiple
+                  ref={(node) => {
+                    if (node && folder)
+                      node.setAttribute("webkitdirectory", "");
+                  }}
+                  aria-label={
+                    folder
+                      ? t("Папка CodeWalker", "CodeWalker folder")
+                      : t("Файлы CodeWalker", "CodeWalker files")
+                  }
+                  accept={
+                    folder ? undefined : ".xml,.dat,.dds,.png,.jpg,.jpeg,.webp"
+                  }
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    if (files.length) void selectFiles(files);
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <details open={!asset && !reading}>
+            <summary>{t("Какие файлы выбрать", "Supported files")}</summary>
+            <p>
+              {t(
+                "Рельеф — heightmap.dat или Heightmap XML. Здания — YMAP, YTYP и модели YDR, YDD или YFT в формате XML. Текстуры — DDS или изображения. Коллизии — YBN XML.",
+                "Terrain uses heightmap.dat or Heightmap XML. Buildings use YMAP, YTYP and YDR, YDD or YFT XML. Textures use DDS or images. Collisions use YBN XML.",
+              )}
+            </p>
+            <p>
+              {t(
+                "Соберите набор для этой локации. До 48 МБ на файл, 384 МБ на сцену. Архивы RPF не поддерживаются.",
+                "Use an area export. Up to 48 MB per file and 384 MB per scene. RPF archives are not supported.",
+              )}
+            </p>
+          </details>
+          {reading && (
+            <button className="localCancel" onClick={cancel}>
+              {t("Отмена", "Cancel")} · {reading}
+            </button>
+          )}
+          {message && <p role="alert">{message}</p>}
+          {asset && (
+            <>
+              <div className="localStats">
+                <b>
+                  {asset.objects} / {asset.total} {t("объектов", "objects")}
+                </b>
+                <span>
+                  {t("Моделей", "Models")} {asset.models} ·{" "}
+                  {t("Текстур", "Textures")} {asset.textures}
+                </span>
+                <span>
+                  {asset.triangles.toLocaleString()}{" "}
+                  {t("треугольников", "triangles")}
+                </span>
+              </div>
+              {(["terrain", "buildings", "collisions"] as const).map(
+                (key, i) => {
+                  const available = [
+                    asset.terrain,
+                    asset.objects,
+                    asset.collisions,
+                  ][i];
+                  const caption = [
+                    t("Рельеф", "Terrain"),
+                    t("Модели", "Models"),
+                    t("Коллизии", "Collisions"),
+                  ][i];
+                  return (
+                    <label className="localLayer" key={key}>
+                      <input
+                        type="checkbox"
+                        checked={visible[key]}
+                        disabled={!available}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          toggle({ ...visible, [key]: on });
+                          engine.current?.layers(key, on);
+                        }}
+                      />
+                      {caption}
+                      {!available && (
+                        <small>{t("Нет данных", "Unavailable")}</small>
+                      )}
+                    </label>
+                  );
+                },
+              )}
+              {asset.skipped > 0 && (
+                <p>
+                  {t(
+                    "Пропущено файлов, частей моделей или текстур",
+                    "Skipped files, model parts or textures",
+                  )}{" "}
+                  · {asset.skipped}
+                </p>
+              )}
+              {asset.missing.length > 0 && (
+                <p>
+                  {t("Без модели", "Missing models")} ·{" "}
+                  {asset.missing.join(", ")}
+                </p>
+              )}
+              <button
+                onClick={() => {
+                  cancel();
+                  library.delete(name);
+                  engine.current?.clearImport();
+                  file(undefined);
+                  note("");
+                  expand(false);
+                }}
+              >
+                <X />
+                {t("Вернуться к схеме", "Back to schematic")}
+              </button>
+            </>
+          )}
+        </section>
+      )}
+      {reading && !panel && (
+        <button className="flightStatus" onClick={cancel}>
+          {t("Загрузка · Отмена", "Loading · Cancel")}
+        </button>
+      )}
       {state !== "ready" && (
         <div className="flightStatus" role="status">
           {state === "loading"
@@ -198,11 +382,11 @@ export default function Flight({ name, world, points, close }: Props) {
               )}
         </div>
       )}
-      {message && (
-        <button className="flightStatus" onClick={() => note("")}>
-          {message}
-          <X />
-        </button>
+      {probe && !panel && (
+        <div className="flightProbe">
+          <b>{probe.name || t("Точка на карте", "Map point")}</b>
+          <span>{probe.coords}</span>
+        </div>
       )}
       <div className="flightBottom">
         <div className="flightHint">

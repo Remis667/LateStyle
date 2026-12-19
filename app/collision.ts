@@ -81,5 +81,5 @@ export function collision(
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
   geometry.computeVertexNormals();
-  return geometry;
+  return { geometry, ground };
 }
