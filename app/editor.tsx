@@ -434,7 +434,7 @@ function Draft({
     world ? "world-callouts" : "show-callouts",
     true,
   );
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(!world);
   const [initial, load] = useState(() => readDraft(storageKey));
   const recovery = recoveries.get(storageKey);
   const previous = useRef(recovery ? recovery.base : initial?.raw);
@@ -865,6 +865,23 @@ function Draft({
     <div className="draft">
       {worldPhase && (
         <div className="worldNav">
+          <div className="areaSelect">
+            <Picker<number>
+              label={t("Перейти к ВЗП", "Go to match area")}
+              value={destination}
+              options={[
+                [-1, t("Вся карта GTA", "Full GTA map")],
+                ...locations.map(({ name, large }, i): [number, string] => [
+                  i,
+                  name +
+                    " · " +
+                    (large ? t("Большая", "Large") : t("Малая", "Small")),
+                ]),
+              ]}
+              change={goTo}
+            />
+          </div>
+
           <button
             type="button"
             className="btn"
@@ -921,24 +938,6 @@ function Draft({
               {world ? t("Вся карта", "Overview") : t("К спавну", "Reset view")}
             </span>
           </button>
-        )}
-        {worldPhase && (
-          <div className="areaSelect">
-            <Picker<number>
-              label={t("Перейти к ВЗП", "Go to match area")}
-              value={destination}
-              options={[
-                [-1, t("Вся карта GTA", "Full GTA map")],
-                ...locations.map(({ name, large }, i): [number, string] => [
-                  i,
-                  name +
-                    " · " +
-                    (large ? t("Большая", "Large") : t("Малая", "Small")),
-                ]),
-              ]}
-              change={goTo}
-            />
-          </div>
         )}
         <div className="historyButtons">
           {[

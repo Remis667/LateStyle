@@ -387,10 +387,10 @@ export function WorldBackdrop({
             <ArenaBackdrop name={s.name} detail={view.scale * s.ratio} />
           </g>
         ))}
-      {view.zoom <= 4 && (
+      {view.zoom < 2.25 && (
         <g
-          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(${1 / view.scale} ${16 / 9 / view.scale})`}
-          opacity={0.78}
+          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(60 106.6667) rotate(-8)`}
+          opacity={0.84 * Math.max(0, Math.min(1, (2.25 - view.zoom) / 0.85))}
           style={{ filter: "drop-shadow(0 1px 3px #000b)" }}
         >
           <image href="/late.png" x={-44} y={-15} width={30} height={30} />

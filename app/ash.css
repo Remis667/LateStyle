@@ -1968,15 +1968,6 @@ dialog {
   background: #171717;
   color: #eee;
 }
-@media (max-width: 650px) {
-  .draft .tools .areaSelect {
-    width: 100%;
-    order: 5;
-  }
-  .draft .tools .areaSelect button span {
-    display: block;
-  }
-}
 .trend .trendPicker {
   margin-top: 12px;
   gap: 4px;
@@ -2243,4 +2234,146 @@ dialog {
 .site:has(.worldEditor, .report) .discordInvite {
   position: static;
   margin: 16px auto;
+}
+.worldEditor .draft {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+.worldEditor .draft > * {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.worldEditor .draft .draftLayout {
+  display: contents;
+}
+.worldEditor .draftLayout > div:first-child {
+  min-width: 0;
+}
+.worldEditor .worldNav {
+  margin: 0;
+}
+.worldEditor .draft .tools {
+  margin: 0;
+}
+.worldEditor .mapZoom {
+  margin: 0;
+  min-height: 0;
+}
+.worldEditor .mapViewport {
+  margin-inline: 0;
+}
+.worldEditor .draftLayout .layers {
+  margin: 0;
+}
+@media (min-width: 901px) {
+  .site main.wrap.innerPage:has(.worldEditor) {
+    max-width: calc(clamp(480px, 68svh, 850px) + 500px);
+  }
+  .site main.wrap.innerPage:has(.worldEditor .mapExpanded) {
+    max-width: calc(clamp(580px, 88svh, 1080px) + 500px);
+  }
+  .worldEditor .draft {
+    grid-template-columns: 166px minmax(0, 1fr) clamp(220px, 22vw, 265px);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+  .worldEditor .draft .tools {
+    grid-area: 2/1/4/2;
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 4px;
+    padding: 9px;
+  }
+  .worldEditor .tools > button {
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
+  .worldEditor .draft .tools .historyButtons {
+    margin: 6px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    justify-content: space-between;
+  }
+  .worldEditor .draftLayout > div:first-child {
+    grid-area: 2/2/4/3;
+  }
+  .worldEditor .draft .mapZoom {
+    grid-area: 2/3/3/4;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 100%;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .worldEditor .mapZoom .guideToggle {
+    margin: 0;
+  }
+  .worldEditor .draftLayout .layers {
+    grid-area: 3/3/4/4;
+  }
+  .worldEditor .brush :is(.swatches, .brushSizes) {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .worldEditor .brush {
+    min-width: 0;
+  }
+  .worldEditor .draft .toolHint {
+    line-height: 1.55;
+  }
+}
+@media (max-width: 900px) {
+  .worldEditor .draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .worldEditor .worldNav {
+    grid-row: 1;
+  }
+  .worldEditor .draftLayout > div:first-child {
+    grid-row: 2;
+  }
+  .worldEditor .draft .tools {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 5px;
+  }
+  .worldEditor .draft .mapZoom {
+    grid-row: 4;
+  }
+  .worldEditor .draft .tools .historyButtons {
+    grid-column: 1/-1;
+  }
+  .worldEditor .draft .tools > button {
+    height: 48px;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+  }
+  .worldEditor .draft .tools > button span {
+    font-size: 11px;
+  }
+  .worldEditor .draftLayout:not(.mapExpanded) .mapViewport {
+    max-width: min(100%, 65svh);
+    margin: auto;
+  }
+  .worldEditor .draftLayout .hint {
+    margin-bottom: 0;
+  }
+  .worldEditor .draft .areaSelect {
+    width: min(100%, 235px);
+  }
+}
+@media (max-width: 530px) {
+  .worldEditor .draft .areaSelect {
+    width: 100%;
+  }
+  .worldEditor .worldNav .mapSideRates {
+    width: 100%;
+    margin: 0;
+  }
 }
