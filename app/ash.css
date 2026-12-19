@@ -2698,7 +2698,7 @@ html:has(.studioFull) {
 
 /* Match the overview frame to the island's proportions, without stretching terrain. */
 .site main.wrap.innerPage:has(.worldEditor) {
-  max-width: min(1120px, calc(60vh + 360px));
+  max-width: 1260px;
 }
 .worldEditor .mapStudio:not(.studioFull) .canvas.widescreen {
   aspect-ratio: 0.8;
