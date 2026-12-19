@@ -19,6 +19,13 @@ export default function Ash() {
       ty = 0,
       frame = 0,
       last = 0;
+    const backdrop = document.createElement("canvas");
+    const bg = backdrop.getContext("2d");
+    if (!bg) return;
+    let backgroundX = NaN,
+      backgroundY = NaN;
+    let driftX = "",
+      driftY = "";
     let active = false;
     function leave() {
       active = false;
@@ -47,11 +54,15 @@ export default function Ash() {
     }
     const intro = document.querySelector(".lateIntro");
     function paint(now: number) {
-      if (!ctx) return;
+      if (!ctx || !bg) return;
       if (!reduced.matches) frame = requestAnimationFrame(paint);
       // Resume just before the overlay starts revealing the site.
       if (document.body.hasAttribute("data-flight")) return;
-      if (intro?.hasAttribute("data-language") && !intro.hasAttribute("data-revealing")) return;
+      if (
+        intro?.hasAttribute("data-language") &&
+        !intro.hasAttribute("data-revealing")
+      )
+        return;
       if (now && now - last < 16) return;
       last = now;
       const w = innerWidth,
@@ -63,35 +74,60 @@ export default function Ash() {
       ctx.clearRect(0, 0, w, h);
       x = reduced.matches ? 0 : x + (tx - x) * 0.09;
       y = reduced.matches ? 0 : y + (ty - y) * 0.09;
-      root.style.setProperty("--drift-x", x * 56 + "px");
-      root.style.setProperty(
-        "--drift-y",
-        reduced.matches ? "0px" : y * 36 + Math.min(14, scrollY * 0.055) + "px",
-      );
-      // Move the background itself, including the gutters outside the content.
-      const light = ctx.createRadialGradient(
-        (x + 0.5) * w,
-        (y + 0.5) * h,
-        0,
-        (x + 0.5) * w,
-        (y + 0.5) * h,
-        Math.max(w * 0.52, 480),
-      );
-      light.addColorStop(0, "#ffffff32");
-      light.addColorStop(0.45, "#ffffff16");
-      light.addColorStop(1, "#ffffff00");
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = light;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "#ffffff0b";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      const shift = (x * 102 + y * 64) % 62;
-      for (let i = -h - 80; i < w + 100; i += 62) {
-        ctx.moveTo(i + shift, h);
-        ctx.lineTo(i + h * 0.68 + shift, 0);
+      const nextX = x * 56 + "px";
+      const nextY = reduced.matches
+        ? "0px"
+        : y * 36 + Math.min(14, scrollY * 0.055) + "px";
+      if (nextX !== driftX) {
+        root.style.setProperty("--drift-x", nextX);
+        driftX = nextX;
       }
-      ctx.stroke();
+      if (nextY !== driftY) {
+        root.style.setProperty("--drift-y", nextY);
+        driftY = nextY;
+      }
+      // Reuse the static light and grid until their inputs actually change.
+      if (
+        backdrop.width !== w ||
+        backdrop.height !== h ||
+        backgroundX !== x ||
+        backgroundY !== y
+      ) {
+        if (backdrop.width !== w || backdrop.height !== h) {
+          backdrop.width = w;
+          backdrop.height = h;
+        }
+        bg.clearRect(0, 0, w, h);
+        // Move the background itself, including the gutters outside the content.
+        const light = bg.createRadialGradient(
+          (x + 0.5) * w,
+          (y + 0.5) * h,
+          0,
+          (x + 0.5) * w,
+          (y + 0.5) * h,
+          Math.max(w * 0.52, 480),
+        );
+        light.addColorStop(0, "#ffffff32");
+        light.addColorStop(0.45, "#ffffff16");
+        light.addColorStop(1, "#ffffff00");
+        bg.globalAlpha = 1;
+        bg.fillStyle = light;
+        bg.fillRect(0, 0, w, h);
+        bg.strokeStyle = "#ffffff0b";
+        bg.lineWidth = 1;
+        bg.beginPath();
+        const shift = (x * 102 + y * 64) % 62;
+        for (let i = -h - 80; i < w + 100; i += 62) {
+          bg.moveTo(i + shift, h);
+          bg.lineTo(i + h * 0.68 + shift, 0);
+        }
+        bg.stroke();
+
+        backgroundX = x;
+        backgroundY = y;
+      }
+      ctx.globalAlpha = 1;
+      ctx.drawImage(backdrop, 0, 0);
       ctx.fillStyle = "#fff";
       const t = reduced.matches ? 0 : now / 1000;
       for (let i = 0; i < Math.min(motes.length, (w * h) / 1050); i++) {
@@ -109,7 +145,7 @@ export default function Ash() {
         const dx = left - (x + 0.5) * w,
           dy = top - (y + 0.5) * h;
         const push =
-          active && !reduced.matches
+          active && !reduced.matches && Math.abs(dx) < 270 && Math.abs(dy) < 270
             ? Math.max(0, 1 - Math.hypot(dx, dy) / 270) ** 2 * (1.05 + p.z)
             : 0;
         ctx.globalAlpha = (0.34 + p.z * 0.65) * (0.68 + 0.32 * Math.sin(a * 2));
