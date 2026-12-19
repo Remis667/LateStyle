@@ -1,3 +1,6 @@
+import { grid } from "../lib/gcl-grid.mjs";
+import bounds from "../lib/gcl-bounds.json";
+import frames from "../lib/arena-frames.json";
 import { Callouts } from "./callouts";
 import { branding } from "./branding";
 import {
@@ -14,22 +17,7 @@ import {
 export const spawns: Record<
   string,
   [number, number, number, number, number, number]
-> = {
-  Мусорка: [0, 1628, 3614, -485.96422142214215, -1694.9679342934287, 6],
-  "Тупик Миррор": [1, 2279, 3213, 1344.8047929792979, -568.0974347434737, 6],
-  "Малая нефть": [2, 2345, 3765, 1532.0305468046804, -2120.7527002700263, 7],
-  Татушка: [3, 2280, 3618, 1349.5513613861388, -1707.098053555355, 7],
-  "Сенди Шорс": [4, 2443, 1647, 1809.08950270027, 3837.24544329433, 7],
-  Байкерка: [5, 1823, 1695, 61.83255449578605, 3701.7172074235004, 8],
-  Ветряки: [6, 2567, 2269, 2156.1224139431188, 2087.538947854325, 6],
-  Муравейник: [7, 1916, 3734, 325.52317731773184, -2033.5564806480643, 7],
-  Мясо: [8, 1761, 3802, -110.98531728172811, -2223.9466134113404, 7],
-  "Палето Бей": [9, 1722, 766, -219.6289941494149, 6315.657346984699, 7],
-  Лесопилка: [10, 1612, 1131, -529.476894574075, 5288.911669320785, 6],
-  "Миррор Парк": [11, 2204, 3241, 1136.3073807380738, -645.2731210621056, 7],
-  Киностудия: [12, 1399, 3197, -1128.6847434743474, -521.6865436543649, 6],
-  "Биз стройка": [13, 2164, 2172, 1022.2139401440145, 2360.886869936994, 7],
-};
+> = frames as unknown as Record<string, [number, number, number, number, number, number]>;
 export function spawnURL(name: string) {
   const [, , , x, y, z] = spawns[name];
   return `https://forge.plebmasters.de/map/?x=${x}&y=${y}&z=${z}&b=Realmap&o=`;
@@ -442,6 +430,22 @@ const terrainLayers = sites
   })
   .sort((a, b) => a.level - b.level);
 
+const gclTiles = grid(bounds).map((key) => {
+  const [i, j] = key.split("-").map(Number);
+  return {
+    x: 500 + ((i * 128 - 0.25 - 1800) * 8000) / 1024,
+    y: 500 + ((j * 128 - 0.25 - 2300) * 8000) / 576,
+    w: (128.5 * 8000) / 1024,
+    h: (128.5 * 8000) / 576,
+    level: 6,
+    file: key,
+    detail: true,
+  };
+});
+// Keep level 7/8 photography above the processed base tiles.
+const gclLayers = [...terrainLayers, ...gclTiles].sort(
+  (a, b) => a.level - b.level,
+);
 type WorldView = ReturnType<typeof useForge>;
 export function WorldBackdrop({
   view,
@@ -501,7 +505,9 @@ export function WorldBackdrop({
           preserveAspectRatio="none"
         />
         {view.zoom > 2.35 &&
-          terrainLayers.map((layer) => {
+          (gcl ? gclLayers : terrainLayers).map((layer) => {
+            const detail = "detail" in layer;
+            if (detail && view.zoom < 3.45) return null;
             const { x, y, w, h, level, file } = layer;
             if (
               (level > Math.ceil(view.zoom) + 2 && view.zoom < 3.45) ||
@@ -514,7 +520,9 @@ export function WorldBackdrop({
             return (
               <image
                 key={file}
-                href={`/arenas/${file}.webp`}
+                href={
+                  detail ? `/gcl-detail/${file}.webp` : `/arenas/${file}.webp`
+                }
                 x={x}
                 y={y}
                 width={w}

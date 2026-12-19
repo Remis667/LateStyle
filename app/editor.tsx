@@ -442,6 +442,7 @@ function Draft({
         "-" +
         worldPhase!.phase
       : baseStorageKey;
+  const [outlineOnly, setOutlineOnly] = useSetting("gcl-outline-only", false);
   const [showGuide, setShowGuide] = useSetting(
     world ? "world-callouts" : "show-callouts",
     true,
@@ -1249,6 +1250,16 @@ function Draft({
               />
             </label>
           )}
+          {gcl && (
+            <button
+              type="button"
+              className="guideToggle"
+              aria-pressed={outlineOnly}
+              onClick={() => setOutlineOnly(!outlineOnly)}
+            >
+              {t("Только границы", "Outlines only")}
+            </button>
+          )}
           {!gcl && forgeSource && (world || guides[maps[map]]) && (
             <button
               type="button"
@@ -1589,7 +1600,11 @@ function Draft({
                         gcl={gcl}
                       />
                       {gcl && (
-                        <GclOverlay active={districtIndex} zoom={view.zoom} />
+                        <GclOverlay
+                          outlineOnly={outlineOnly}
+                          active={districtIndex}
+                          zoom={view.zoom}
+                        />
                       )}
                     </>
                   ) : (

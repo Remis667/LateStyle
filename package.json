@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack -H 127.0.0.1",
-    "build": "next build --webpack",
+    "build": "node scripts/gcl-detail.mjs && next build --webpack",
+    "predev": "node scripts/gcl-detail.mjs",
     "start": "next start -H 127.0.0.1",
     "check": "tsc --noEmit"
   },
