@@ -393,7 +393,7 @@ function MapEditor({
 function Draft({
   worldPhase,
   map,
-  storageKey,
+  storageKey: baseStorageKey,
   onRisk,
   forgeSource,
 }: {
@@ -407,6 +407,9 @@ function Draft({
   const notify = useNotify();
   const world = !!worldPhase;
   const [destination, setDestination] = useState(-1);
+  const storageKey = world && destination >= 0
+    ? "draft-world-area-v1-" + locations[destination].key + "-" + worldPhase!.phase
+    : baseStorageKey;
   const [showGuide, setShowGuide] = useSetting(
     world ? "world-callouts" : "show-callouts",
     true,
@@ -552,6 +555,7 @@ function Draft({
     if (activeKey.current === storageKey) return;
     activeKey.current = storageKey;
     setRouteId(undefined);
+    ask(null);
     revision.current++;
     const data = readDraft(storageKey);
     previous.current = recovery ? recovery.base : data?.raw;
@@ -1173,7 +1177,7 @@ function Draft({
                   aria-hidden
                 >
                   {world ? (
-                    <WorldBackdrop view={view} labels={showGuide} />
+                    <WorldBackdrop view={view} labels={showGuide} selected={maps[destination]} />
                   ) : (
                     <>
                       {forgeSource && <ArenaBackdrop name={maps[map]} />}

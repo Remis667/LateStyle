@@ -330,9 +330,11 @@ type WorldView = ReturnType<typeof useForge>;
 export function WorldBackdrop({
   view,
   labels,
+  selected,
 }: {
   view: WorldView;
   labels: boolean;
+  selected?: string;
 }) {
   const visible = sites.filter((site) => {
     const margin = site.ratio * 3500;
@@ -366,7 +368,7 @@ export function WorldBackdrop({
             <ArenaBackdrop name={s.name} detail={view.scale * s.ratio} />
           </g>
         ))}
-      {visible.map(({ name, id, transform, ratio, logo }) => (
+      {visible.filter((site) => labels && site.name === selected).map(({ name, id, transform, ratio, logo }) => (
         <g key={id} transform={transform}>
           <Callouts
             name={name}
