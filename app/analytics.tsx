@@ -48,7 +48,7 @@ export function archiveImpact(match: Match, family: number, player?: number) {
   return rows.length ? mean(rows.map(impact)).toFixed(2) : "—";
 }
 
-function Trends({ row }: { row: Row }) {
+export function PlayerTrends({ row }: { row: Row }) {
   const { t } = useSite();
   const [chosen, choose] = useState<Record<string, number>>({});
   const [skill, setSkill] = useState("impact");
@@ -381,7 +381,6 @@ export function PlayerStats({ row: r }: { row: Row }) {
           <b>{fmt(r.damage)}</b>
         </section>
       </div>
-      <Trends key={r.id + "-" + r.history[0]?.id} row={r} />
     </>
   );
 }

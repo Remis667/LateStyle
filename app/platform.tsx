@@ -1,5 +1,5 @@
 "use client";
-import { archiveImpact, PlayerStats, Forecast, MatchStats } from "./analytics";
+import { archiveImpact, PlayerStats, PlayerTrends, Forecast, MatchStats } from "./analytics";
 import { FamilyChart, TransferStats, SeasonStar } from "./family-insights";
 import Comparison from "./comparison";
 import Link from "next/link";
@@ -435,6 +435,7 @@ function Profile({
   const [tab, selectTab] = useState("overview");
   const tabs = [
     ["overview", t("Обзор", "Overview")],
+    ...(player ? [["dynamics", t("Динамика", "Dynamics")]] : []),
     ["matches", t("Матчи", "Matches")],
     ...(!player ? [["team", t("Состав", "Roster")]] : []),
     ["seasons", t("Сезоны", "Seasons")],
@@ -500,6 +501,11 @@ function Profile({
       {tab === "overview" && (
         <section className="card padded profileStats">
           <Stats row={p} player={player} />
+        </section>
+      )}
+      {tab === "dynamics" && player && (
+        <section className="card padded profileStats">
+          <PlayerTrends key={id + "-" + season} row={p} />
         </section>
       )}
       {tab === "seasons" && (
