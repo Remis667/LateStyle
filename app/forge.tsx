@@ -45,8 +45,8 @@ const midpoint = (a: XY, b?: XY) =>
 // Fit the full map width, preserving the original 16:9 draft coordinates.
 const worldZoom = Math.log2(1024 / 3600) - 3;
 const lateAnchor = {
-  x: 500 + ((1375 - 1800) * 8000) / 1024,
-  y: 500 + ((1730 - 2300) * 8000) / 576,
+  x: 500 + ((1250 - 1800) * 8000) / 1024,
+  y: 500 + ((1910 - 2300) * 8000) / 576,
 };
 const overviewY = 2300;
 const overview = { ...home, zoom: worldZoom };
@@ -92,16 +92,16 @@ export function useForge(
     return () => observer.disconnect();
   }, [name, canvas]);
   const vertical = 16 / 9 / aspect;
-  // Fit the island at overview zoom and retain native detail near each area.
+  // Fit the overview to the frame, limiting the amount of horizontal distortion.
   const scaleYAt = (zoom: number) =>
     2 ** zoom *
-    (world ? 1 + (Math.min(1, 1 / aspect) - 1) * ease(-zoom / 4) : 1);
-  // Fill the ocean margins only at overview level. Local tactics keep their native projection.
+    (world ? 1 + (Math.min(1, 1.15 / aspect) - 1) * ease(-zoom / 4) : 1);
+  // Cover the viewport at overview level without overshooting its width.
   const scaleAt = (zoom: number) =>
     scaleYAt(zoom) *
     (world
       ? 1 +
-        (Math.min(2.4, Math.max(1, 1.24 * aspect)) - 1) * ease(-(zoom + 2) / 4)
+        (Math.min(2.4, Math.max(1, aspect / 1.15)) - 1) * ease(-(zoom + 2) / 4)
       : 1);
   const initial = world ? overview : { ...home, zoom: branding(name).zoom };
   const flight = useRef(0);
@@ -127,7 +127,7 @@ export function useForge(
   function moveCamera(next: Camera | ((prev: Camera) => Camera)) {
     updateCamera((prev) => {
       const cam = typeof next === "function" ? next(prev) : next;
-      const zoom = name ? Math.max(worldZoom + 6 - base, cam.zoom) : cam.zoom;
+      const zoom = name ? Math.max(worldZoom + 6 - base - (world ? 0.65 : 0), cam.zoom) : cam.zoom;
       const radius = 500 / scaleAt(zoom);
       function bound(
         value: number,
@@ -229,7 +229,7 @@ export function useForge(
   function navigate(cam: Camera, from: XY, to: XY, change: number) {
     const zoom = Math.min(
       8 - base,
-      Math.max(worldZoom + 6 - base, cam.zoom + change),
+      Math.max(worldZoom + 6 - base - (world ? 0.65 : 0), cam.zoom + change),
     );
     return {
       zoom,
@@ -425,7 +425,7 @@ export function WorldBackdrop({
         ))}
       {view.zoom < 2.25 && (
         <g
-          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(${60 / view.stretch} 106.6667) rotate(-8)`}
+          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(${52 / view.stretch} 92.4444) rotate(-8)`}
           opacity={0.84 * Math.max(0, Math.min(1, (2.25 - view.zoom) / 0.85))}
           style={{ filter: "drop-shadow(0 1px 3px #000b)" }}
         >
@@ -495,8 +495,8 @@ export function WorldLinks({
   // Reserve the rotated watermark in screen pixels, just like the label rows.
   const markX = ((lateAnchor.x - view.offsetX) * view.scale * width) / 1000;
   const markY = ((lateAnchor.y - view.offsetY) * height) / view.height;
-  const markUnit = (60 * view.scale * width) / (1000 * view.stretch);
-  const clearance = 23 * markUnit + step / 2 + 5;
+  const markUnit = (52 * view.scale * width) / (1000 * view.stretch);
+  const clearance = 26 * markUnit + step / 2 + 12;
   const sorted = anchors.sort((a, b) => a.x - b.x);
   const split = compact
     ? Math.ceil(sorted.length / 2)
@@ -520,11 +520,15 @@ export function WorldLinks({
           if (
             view.zoom < 2.25 &&
             Math.abs(top - markY) < clearance &&
-            left - (right ? 0 : inset) < markX + 48 * markUnit + 6 &&
-            left + (right ? inset : 0) > markX - 48 * markUnit - 6
+            left - (right ? 0 : inset) < markX + 52 * markUnit + 12 &&
+            left + (right ? inset : 0) > markX - 52 * markUnit - 12
           ) {
             const above = markY - clearance;
-            top = above >= last + step ? above : Math.min(limit, markY + clearance);
+            top = above >= last + step && above <= limit
+              ? above
+              : markY + clearance <= limit
+                ? markY + clearance
+                : Math.max(step / 2, above);
           }
           last = top;
           return (
