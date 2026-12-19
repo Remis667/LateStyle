@@ -1,12 +1,12 @@
 // Decide before the first paint, independently of React hydration.
 const startIntro = `(() => {
   const intro = document.currentScript.parentElement;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
   try {
-    const key = "late:intro";
+    const key = "late:intro:v2";
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
-  } catch { return; }
+  } catch {}
   let lang = navigator.language;
   try { lang = localStorage.getItem("lang") || lang; } catch {}
   intro.dataset.language = lang.startsWith("en") ? "en" : "ru";
@@ -32,7 +32,7 @@ const startIntro = `(() => {
   intro.addEventListener("animationend", e => {
     if (e.target === intro) finish();
   });
-  setTimeout(finish, 5000);
+  setTimeout(finish, 3000);
 })();`;
 
 export default function Intro() {
@@ -41,9 +41,19 @@ export default function Intro() {
       <script dangerouslySetInnerHTML={{ __html: startIntro }} />
       <div className="lateSequence">
         <div className="lateMark" />
-        <p lang="ru">Статистика игроков и семей GTA 5 RP<br />Карты и тактики ВЗП</p>
-        <p lang="en">GTA 5 RP player and family stats<br />VZP maps and tactics</p>
-        <div className="lateTrack"><span /></div>
+        <p lang="ru">
+          Статистика игроков и семей GTA 5 RP
+          <br />
+          Карты и тактики ВЗП
+        </p>
+        <p lang="en">
+          GTA 5 RP player and family stats
+          <br />
+          VZP maps and tactics
+        </p>
+        <div className="lateTrack">
+          <span />
+        </div>
       </div>
     </div>
   );

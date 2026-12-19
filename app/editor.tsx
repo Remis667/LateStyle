@@ -46,14 +46,18 @@ import {
   defaults,
   type Point,
 } from "./drawing";
-const Flight = lazy(() => import("./flight").catch(() => ({
-  default: function FlightUnavailable({close}: {close: () => void}) {
-    const { t } = useSite();
-    return <button className="plain" onClick={close}>
-      {t("3D недоступен · Закрыть", "3D unavailable · Close")}
-    </button>;
-  },
-})));
+const Flight = lazy(() =>
+  import("./flight").catch(() => ({
+    default: function FlightUnavailable({ close }: { close: () => void }) {
+      const { t } = useSite();
+      return (
+        <button className="plain" onClick={close}>
+          {t("3D недоступен · Закрыть", "3D unavailable · Close")}
+        </button>
+      );
+    },
+  })),
+);
 const ERASER = 5;
 type Snapshot = { points: Point[]; selected: number };
 type Drag = {
@@ -419,9 +423,13 @@ function Draft({
   const world = !!worldPhase;
   const [flying, setFlying] = useState(false);
   const [destination, setDestination] = useState(-1);
-  const storageKey = world && destination >= 0
-    ? "draft-world-area-v1-" + locations[destination].key + "-" + worldPhase!.phase
-    : baseStorageKey;
+  const storageKey =
+    world && destination >= 0
+      ? "draft-world-area-v1-" +
+        locations[destination].key +
+        "-" +
+        worldPhase!.phase
+      : baseStorageKey;
   const [showGuide, setShowGuide] = useSetting(
     world ? "world-callouts" : "show-callouts",
     true,
@@ -620,7 +628,10 @@ function Draft({
       "Перетаскивайте карту или элементы. Колесо меняет масштаб.",
       "Drag the map or items. Scroll to zoom.",
     ),
-    t("Нажмите или проведите по объектам, чтобы стереть их.", "Click or drag over objects to erase them."),
+    t(
+      "Нажмите или проведите по объектам, чтобы стереть их.",
+      "Click or drag over objects to erase them.",
+    ),
   ];
   useEffect(() => {
     onRisk(failed);
@@ -762,9 +773,7 @@ function Draft({
             ),
             y: clamp(
               item.original.y +
-                ((event.clientY - item.startY) * 1000) /
-                  view.scale /
-                  rect.height,
+                ((event.clientY - item.startY) * view.height) / rect.height,
             ),
           },
     );
@@ -790,19 +799,23 @@ function Draft({
   function position(e: React.PointerEvent<HTMLButtonElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     return {
-      x: view.offsetX + (((e.clientX - r.left) * spanX) / r.width - extraX) / view.scale,
-      y: view.offsetY + ((e.clientY - r.top) * 1000) / r.height / view.scale,
+      x:
+        view.offsetX +
+        (((e.clientX - r.left) * spanX) / r.width - extraX) / view.scale,
+      y: view.offsetY + ((e.clientY - r.top) * view.height) / r.height,
     };
   }
   // Hit-test the rendered SVG so zoom and marker sizes stay in sync.
   function eraseAt(e: React.PointerEvent<HTMLButtonElement>) {
     const batch = erasing.current;
     if (!batch || batch.pointer !== e.pointerId) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-index]");
+    const el = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest("[data-index]");
     if (!el || !e.currentTarget.contains(el)) return;
     const item = (preview ?? points)[Number(el.getAttribute("data-index"))];
     if (!item) return;
-    batch.remaining = batch.remaining.filter(p => p !== item);
+    batch.remaining = batch.remaining.filter((p) => p !== item);
     move(batch.remaining);
   }
   function extend(e: React.PointerEvent<HTMLButtonElement>) {
@@ -909,6 +922,24 @@ function Draft({
             </span>
           </button>
         )}
+        {worldPhase && (
+          <div className="areaSelect">
+            <Picker<number>
+              label={t("Перейти к ВЗП", "Go to match area")}
+              value={destination}
+              options={[
+                [-1, t("Вся карта GTA", "Full GTA map")],
+                ...locations.map(({ name, large }, i): [number, string] => [
+                  i,
+                  name +
+                    " · " +
+                    (large ? t("Большая", "Large") : t("Малая", "Small")),
+                ]),
+              ]}
+              change={goTo}
+            />
+          </div>
+        )}
         <div className="historyButtons">
           {[
             {
@@ -945,11 +976,19 @@ function Draft({
       </div>
       <div className="mapZoom">
         {flying && locations[area] && (
-          <Suspense fallback={<button className="plain" onClick={() => setFlying(false)}>
-            {t("Загрузка 3D · Отменить", "Loading 3D · Cancel")}
-          </button>}>
-            <Flight name={maps[area]} world={world} points={points}
-              close={() => setFlying(false)} />
+          <Suspense
+            fallback={
+              <button className="plain" onClick={() => setFlying(false)}>
+                {t("Загрузка 3D · Отменить", "Loading 3D · Cancel")}
+              </button>
+            }
+          >
+            <Flight
+              name={maps[area]}
+              world={world}
+              points={points}
+              close={() => setFlying(false)}
+            />
           </Suspense>
         )}
         {tool === 1 && (
@@ -981,30 +1020,6 @@ function Draft({
       <div className={expanded ? "draftLayout mapExpanded" : "draftLayout"}>
         <div>
           <div className="mapViewport">
-            {worldPhase && (
-              <div style={{
-                position: "absolute",
-                top: 10,
-                left: 10,
-                zIndex: 3,
-                maxWidth: "calc(100% - 112px)",
-              }}>
-                <Picker<number>
-            label={t("Перейти к ВЗП", "Go to match area")}
-            value={destination}
-            options={[
-              [-1, t("Вся карта GTA", "Full GTA map")],
-              ...locations.map(({ name, large }, i): [number, string] => [
-                i,
-                name +
-                  " · " +
-                  (large ? t("Большая", "Large") : t("Малая", "Small")),
-              ]),
-            ]}
-            change={goTo}
-          />
-              </div>
-            )}
             <button
               className="plain mapExpand"
               type="button"
@@ -1018,27 +1033,36 @@ function Draft({
             >
               {expanded ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
             </button>
-            {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" && locations[area] && (
-              <button
-                type="button"
-                className="plain mapExpand"
-                style={{
-                  top: 16, right: 60, width: 32, height: 32, minHeight: 32,
-                  fontSize: 11, color: "#ccc", borderColor: "#ffffff30",
-                }}
-                title="CodeWalker 3D · β"
-                aria-label={t("Открыть CodeWalker 3D", "Open CodeWalker 3D")}
-                onClick={() => setFlying(true)}
-              >
-                3D
-              </button>
-            )}
+            {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" &&
+              locations[area] && (
+                <button
+                  type="button"
+                  className="plain mapExpand"
+                  style={{
+                    top: 16,
+                    right: 60,
+                    width: 32,
+                    height: 32,
+                    minHeight: 32,
+                    fontSize: 11,
+                    color: "#ccc",
+                    borderColor: "#ffffff30",
+                  }}
+                  title="CodeWalker 3D · β"
+                  aria-label={t("Открыть CodeWalker 3D", "Open CodeWalker 3D")}
+                  onClick={() => setFlying(true)}
+                >
+                  3D
+                </button>
+              )}
             <div className={forgeSource ? "forgeCanvas" : undefined}>
               <button
                 ref={canvas}
                 data-mouse={tool === ERASER ? "erase" : tool === MOUSE}
                 className={
-                  forgeSource ? "canvas widescreen" : "canvas widescreen legacyBoard"
+                  forgeSource
+                    ? "canvas widescreen"
+                    : "canvas widescreen legacyBoard"
                 }
                 aria-label={hints[tool]}
                 aria-describedby="drawing-tip"
@@ -1069,7 +1093,10 @@ function Draft({
                   if (e.button !== 0) return;
                   if (tool === ERASER && e.isPrimary) {
                     e.currentTarget.setPointerCapture(e.pointerId);
-                    erasing.current = { pointer: e.pointerId, remaining: points };
+                    erasing.current = {
+                      pointer: e.pointerId,
+                      remaining: points,
+                    };
                     eraseAt(e);
                     return;
                   }
@@ -1151,7 +1178,8 @@ function Draft({
                     const { remaining } = erasing.current;
                     erasing.current = null;
                     move(undefined);
-                    if (remaining.length !== points.length) commit({ points: remaining, selected: -1 });
+                    if (remaining.length !== points.length)
+                      commit({ points: remaining, selected: -1 });
                     return;
                   }
                   if (stroke.current?.pointer === e.pointerId) {
@@ -1190,7 +1218,7 @@ function Draft({
                   if (e.detail === 0 && tool !== MOUSE)
                     add(
                       view.offsetX + 500 / view.scale,
-                      view.offsetY + 500 / view.scale,
+                      view.offsetY + view.height / 2,
                     );
                 }}
                 onKeyDown={(e) => {
@@ -1211,7 +1239,9 @@ function Draft({
                   e.preventDefault();
                   const delta = (e.shiftKey ? 30 : 5) / view.scale;
                   const limit = (v: number, extra = 0) =>
-                    forgeSource ? v : Math.min(1000 + extra, Math.max(-extra, v));
+                    forgeSource
+                      ? v
+                      : Math.min(1000 + extra, Math.max(-extra, v));
                   const next = points.map((p, i) =>
                     i !== selected
                       ? p
@@ -1242,11 +1272,17 @@ function Draft({
                 {!forgeSource && <Scene id={map} original />}
                 <svg
                   preserveAspectRatio="none"
-                  viewBox={forgeSource ? view.viewBox : `${-extraX} 0 ${spanX} 1000`}
+                  viewBox={
+                    forgeSource ? view.viewBox : `${-extraX} 0 ${spanX} 1000`
+                  }
                   aria-hidden
                 >
                   {world ? (
-                    <WorldBackdrop view={view} labels={showGuide} selected={maps[destination]} />
+                    <WorldBackdrop
+                      view={view}
+                      labels={showGuide}
+                      selected={maps[destination]}
+                    />
                   ) : (
                     <>
                       {forgeSource && <ArenaBackdrop name={maps[map]} />}
@@ -1277,17 +1313,19 @@ function Draft({
               </button>
               {world && (
                 <>
-                  <WorldLinks
-                    view={view}
-                    width={canvasWidth}
-                    jump={(name) =>
-                      goTo(
-                        maps[destination] === name
-                          ? destination
-                          : maps.indexOf(name),
-                      )
-                    }
-                  />
+                  {tool === MOUSE && (
+                    <WorldLinks
+                      view={view}
+                      width={canvasWidth}
+                      jump={(name) =>
+                        goTo(
+                          maps[destination] === name
+                            ? destination
+                            : maps.indexOf(name),
+                        )
+                      }
+                    />
+                  )}
                   <div className="worldZoom">
                     <button
                       type="button"

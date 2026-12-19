@@ -12,21 +12,30 @@
   user-select: none;
   touch-action: none;
   color: var(--ink);
-  background: radial-gradient(ellipse at 50% 44%, #222 0%, #101010 45%, var(--bg) 77%);
-  animation: lateReveal 4.65s both;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    #222 0%,
+    #101010 45%,
+    var(--bg) 77%
+  );
+  animation: lateReveal 2.6s both;
 }
 .lateIntro::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(125deg, #ffffff08 0 1px, transparent 1px 42px);
+  background: repeating-linear-gradient(
+    125deg,
+    #ffffff08 0 1px,
+    transparent 1px 42px
+  );
   mask-image: radial-gradient(ellipse, transparent 15%, black 85%);
 }
 .lateSequence {
   display: grid;
   justify-items: center;
   gap: clamp(16px, 3.5svh, 32px);
-  animation: lateDepart 620ms 3.88s both;
+  animation: lateDepart 420ms 2.08s both;
 }
 .lateMark {
   width: min(86vw, 51svh, 440px);
@@ -34,7 +43,9 @@
   margin-block: max(-15vw, -9svh, -78px);
   background: url("/intro.webp?v=30") center / contain no-repeat;
   will-change: transform;
-  animation: lateArrive .55s ease-out both, lateDrift 4.4s ease-out both;
+  animation:
+    lateArrive 0.55s ease-out both,
+    lateDrift 2.45s ease-out both;
 }
 .lateSequence p {
   max-width: 92vw;
@@ -42,8 +53,8 @@
   margin: 0;
   color: var(--action);
   font: 500 clamp(14px, 2vw, 18px)/1.5 var(--heading);
-  letter-spacing: -.025em;
-  animation: lateCaption .85s 1.35s both;
+  letter-spacing: -0.025em;
+  animation: lateCaption 0.56s 0.52s both;
 }
 .lateIntro[data-language="ru"] [lang="en"],
 .lateIntro[data-language="en"] [lang="ru"] {
@@ -54,13 +65,13 @@
   width: min(62vw, 252px);
   height: 2px;
   background: #ffffff24;
-  animation: lateCaption .5s .35s both;
+  animation: lateCaption 0.5s 0.35s both;
 }
 .lateTrack span {
   display: block;
   position: relative;
   height: 100%;
-  animation: lateSlider 3.55s .35s cubic-bezier(.35,.12,.45,.93) both;
+  animation: lateSlider 1.75s 0.35s cubic-bezier(0.35, 0.12, 0.45, 0.93) both;
 }
 .lateTrack::before {
   content: "";
@@ -70,7 +81,7 @@
   inset: 0;
   transform-origin: left;
   background: currentColor;
-  animation: lateProgress 3.55s .35s cubic-bezier(.35,.12,.45,.93) both;
+  animation: lateProgress 1.75s 0.35s cubic-bezier(0.35, 0.12, 0.45, 0.93) both;
 }
 .lateTrack span::after {
   content: "";
@@ -84,32 +95,80 @@
   box-shadow: 0 0 12px #fffc;
 }
 @keyframes lateArrive {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes lateCaption {
-  from { opacity: 0; transform: translateY(9px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes lateProgress {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 @keyframes lateSlider {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 @keyframes lateDrift {
-  from { transform: scale(.94); }
-  to { transform: scale(1); }
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 @keyframes lateDepart {
-  to { opacity: 0; transform: translateY(-8px) scale(1.025); }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(1.025);
+  }
 }
 @keyframes lateReveal {
-  0%, 84% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; pointer-events: none; }
+  0%,
+  81% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lateIntro[data-language] { display: none; }
+  .lateIntro[data-language] {
+    animation: lateReveal 2.3s both;
+  }
+  .lateSequence,
+  .lateMark,
+  .lateSequence p {
+    animation: none;
+  }
+  .lateTrack {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lateMark {
+    background-image: url("/late.png");
+    background-size: 50%;
+  }
 }

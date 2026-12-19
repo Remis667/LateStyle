@@ -1938,7 +1938,6 @@ dialog {
   }
 }
 
-
 /* Give the tactics board the available screen width. */
 .site main.wrap.innerPage:has(.editor .draft) {
   width: calc(100% - clamp(12px, 2vw, 40px));
@@ -1950,10 +1949,298 @@ dialog {
   margin-inline: 0;
 }
 .canvas.legacyBoard {
-  background: radial-gradient(#ffffff26 1px, transparent 1px) 50% 50% / 20px 20px #15171c;
+  background: radial-gradient(#ffffff26 1px, transparent 1px) 50% 50% / 20px
+    20px #15171c;
 }
 .canvas.legacyBoard .scene {
   width: auto;
   aspect-ratio: 1;
   margin-inline: auto;
+}
+.worldEditor .canvas.widescreen {
+  aspect-ratio: 1;
+}
+.areaSelect {
+  width: min(235px, 100%);
+  min-width: 0;
+}
+.areaSelect .picker button {
+  background: #171717;
+  color: #eee;
+}
+@media (max-width: 650px) {
+  .draft .tools .areaSelect {
+    width: 100%;
+    order: 5;
+  }
+  .draft .tools .areaSelect button span {
+    display: block;
+  }
+}
+.trend .trendPicker {
+  margin-top: 12px;
+  gap: 4px;
+}
+.trend .trendPicker :is(select, button) {
+  height: 30px;
+  font-size: 12px;
+}
+.trend .trendPicker button {
+  width: 30px;
+  padding: 0;
+  font-size: 18px;
+}
+.report {
+  font-variant-numeric: tabular-nums;
+}
+.reportHead,
+.report h3,
+.reportTabs,
+.stageSwitch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reportHead {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  gap: 12px 20px;
+  font-size: 13px;
+  color: #bbb;
+}
+.reportHead h2 {
+  margin: 0 auto 0 0;
+  color: white;
+}
+.reportHead b {
+  color: #fff;
+  font-size: 17px;
+  margin-left: 4px;
+}
+.reportHead small,
+.report h3 small {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #aaa;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.reportBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(345px, 1fr);
+  gap: 14px;
+}
+.scoreTeam,
+.eventPanel {
+  border-radius: 14px;
+  background: #1e1e1e;
+  border: 1px solid #ffffff17;
+  overflow: hidden;
+}
+.scoreTeam + .scoreTeam {
+  margin-top: 12px;
+}
+.report h3 {
+  margin: 0;
+  padding: 13px 16px;
+  font-size: 16px;
+  letter-spacing: -0.025em;
+}
+.report h3 b {
+  margin-left: auto;
+  font-size: 18px;
+}
+.report .lsScroll table {
+  border-collapse: collapse;
+  min-width: 535px;
+  table-layout: fixed;
+}
+.report .lsScroll :is(td, th) {
+  background: transparent;
+  padding: 10px 8px;
+  height: auto;
+  font-size: 13px;
+  border-radius: 0;
+  border-bottom: 1px solid #ffffff0f;
+}
+.report .lsScroll :is(td, th):first-child {
+  width: 29%;
+  background: #1e1e1e;
+  padding-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.report .lsScroll :is(td, th):last-child {
+  padding-right: 14px;
+  width: 12%;
+}
+.report .lsScroll th,
+.report .lsScroll th:first-child {
+  background: #161616;
+  color: #aaa;
+  font-size: 11px;
+  font-weight: 550;
+}
+.report .lsScroll tr:hover td {
+  background: #2b2b2b;
+}
+.report td b {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff0b;
+}
+.report td .bestImpact {
+  background: #eee;
+  color: #141414;
+}
+.eventPanel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.eventRows {
+  list-style: none;
+  padding: 0 12px;
+  margin: 0;
+  flex: 1 1 0;
+  height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+}
+.eventRows li {
+  display: grid;
+  grid-template-columns: 37px 1fr 14px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 11px 0;
+  font-size: 12px;
+  border-top: 1px solid #ffffff10;
+  overflow-wrap: anywhere;
+}
+.eventRows strong {
+  text-align: right;
+}
+.eventRows span,
+.eventRows svg {
+  color: #bdbdbd;
+}
+.eventRows time {
+  font-size: 11px;
+  color: #aaa;
+}
+.stageSwitch,
+.reportTabs {
+  margin: 0 12px 12px;
+  background: #141414;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.reportTabs {
+  display: none;
+}
+.stageSwitch button,
+.reportTabs button {
+  flex: 1;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #aaa;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 32px;
+}
+.report button[aria-pressed="true"] {
+  color: white;
+  background: #353535;
+}
+@media (max-width: 1050px) {
+  .reportTabs {
+    display: flex;
+    margin-inline: 0;
+  }
+  .reportBody {
+    display: block;
+  }
+  .report[data-feed="false"] .eventPanel,
+  .report[data-feed="true"] .scoreTables {
+    display: none;
+  }
+  .eventRows {
+    flex: auto;
+    height: min(60vh, 510px);
+  }
+}
+@media (max-width: 620px) {
+  .reportHead h2 {
+    width: 100%;
+  }
+  .report.padded {
+    padding: 12px;
+  }
+  .report .lsScroll :is(td, th):first-child {
+    width: 130px;
+    padding-left: 9px;
+  }
+  .eventRows li {
+    font-size: 11px;
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eventRows {
+    animation: appear 0.24s ease-out;
+  }
+  .report button {
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+}
+.report th abbr {
+  display: none;
+}
+@media (min-width: 1051px) {
+  .eventPanel {
+    contain: size;
+  }
+}
+@media (max-width: 620px) {
+  .report .lsScroll table {
+    min-width: 0;
+  }
+  .report .lsScroll :is(td, th) {
+    font-size: clamp(10px, 2.85vw, 12px);
+    padding: 10px 2px;
+    text-align: center;
+  }
+  .report .lsScroll :is(td, th):first-child {
+    width: 30%;
+    padding-left: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .report .lsScroll :is(td, th):last-child {
+    padding-right: 4px;
+    width: 15%;
+  }
+  .report .lsScroll th {
+    font-size: 10px;
+  }
+  .report td b {
+    padding: 3px;
+  }
+  .report th span {
+    display: none;
+  }
+  .report th abbr {
+    display: inline;
+  }
+}
+.site:has(.worldEditor, .report) .discordInvite {
+  position: static;
+  margin: 16px auto;
 }

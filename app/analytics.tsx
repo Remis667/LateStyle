@@ -50,7 +50,7 @@ export function archiveImpact(match: Match, family: number, player?: number) {
 
 function Trends({ row }: { row: Row }) {
   const { t } = useSite();
-  const [chosen, setChosen] = useState<number>();
+  const [chosen, choose] = useState<Record<string, number>>({});
   const [skill, setSkill] = useState("impact");
   const history: number[] = [];
   const seasonScores: number[] = [];
@@ -90,9 +90,9 @@ function Trends({ row }: { row: Row }) {
       },
     ];
   });
-  const index = chosen ?? points.length - 1;
-  const current = points[index];
-  if (!current) return null;
+  if (!points.length) return null;
+  const at = (key: string) =>
+    Math.min(chosen[key] ?? points.length - 1, points.length - 1);
   const charts = [
     {
       label: "Consistency",
@@ -107,7 +107,7 @@ function Trends({ row }: { row: Row }) {
       hint:
         t("Средний КПД за", "Mean impact over") +
         " " +
-        current.count +
+        points[at("form")].count +
         " " +
         t("ВЗП", "matches"),
     },
@@ -115,13 +115,16 @@ function Trends({ row }: { row: Row }) {
       label: "Peak",
       key: "peak",
       unit: "",
-      hint: current.peakDates || t("Нужно 5 ВЗП", "Requires 5 matches"),
+      hint:
+        points[at("peak")].peakDates || t("Нужно 5 ВЗП", "Requires 5 matches"),
     },
     {
       label: "Predictions",
       key: "prediction",
       unit: "%",
-      hint: t("Шанс семьи против ", "Family odds vs ") + current.rival,
+      hint:
+        t("Шанс семьи против ", "Family odds vs ") +
+        points[at("prediction")].rival,
     },
     {
       label: "Skill Dynamics",
@@ -134,36 +137,12 @@ function Trends({ row }: { row: Row }) {
     <>
       <div className="trendHead">
         <h3>{t("Динамика игрока", "Player trends")} · DEMO</h3>
-        <div className="trendPicker">
-          <button
-            disabled={!index}
-            aria-label={t("Предыдущий матч", "Previous match")}
-            onClick={() => setChosen(index - 1)}
-          >
-            ‹
-          </button>
-          <select
-            aria-label={t("Дата матча", "Match date")}
-            value={index}
-            onChange={(e) => setChosen(+e.target.value)}
-          >
-            {points.map((p, i) => (
-              <option key={p.id} value={i}>
-                {p.date} · #{p.id + 1}
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={index === points.length - 1}
-            aria-label={t("Следующий матч", "Next match")}
-            onClick={() => setChosen(index + 1)}
-          >
-            ›
-          </button>
-        </div>
       </div>
       <div className="lsGrid trends">
         {charts.map(({ label, key, unit, hint }) => {
+          const index = at(key);
+          const setChosen = (i: number) =>
+            choose((old) => (old[key] === i ? old : { ...old, [key]: i }));
           const values = points.map((p) => p[key]);
           const value = values[index],
             prev = values[index - 1];
@@ -198,6 +177,35 @@ function Trends({ row }: { row: Row }) {
                     <option value="damage">{t("Урон", "Damage")}</option>
                   </select>
                 )}
+              </div>
+              <div className="trendPicker">
+                <button
+                  disabled={!index}
+                  aria-label={
+                    label + " · " + t("Предыдущий матч", "Previous match")
+                  }
+                  onClick={() => setChosen(index - 1)}
+                >
+                  ‹
+                </button>
+                <select
+                  aria-label={label + " · " + t("Дата матча", "Match date")}
+                  value={index}
+                  onChange={(e) => setChosen(+e.target.value)}
+                >
+                  {points.map((p, i) => (
+                    <option key={p.id} value={i}>
+                      {p.date} · #{p.id + 1}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  disabled={index === points.length - 1}
+                  aria-label={label + " · " + t("Следующий матч", "Next match")}
+                  onClick={() => setChosen(index + 1)}
+                >
+                  ›
+                </button>
               </div>
               <div className="trendValue">
                 {value === undefined ? "—" : fmt(value) + unit}
@@ -373,7 +381,7 @@ export function PlayerStats({ row: r }: { row: Row }) {
           <b>{fmt(r.damage)}</b>
         </section>
       </div>
-      <Trends row={r} />
+      <Trends key={r.id + "-" + r.history[0]?.id} row={r} />
     </>
   );
 }
@@ -420,87 +428,162 @@ export function MatchStats({ match: m }: { match: Match }) {
   const players = new Map(m.lineup.map((p) => [p.id, p]));
   const sum = (key: "shots" | "hits" | "heads") =>
     m.lineup.reduce((s, p) => s + p[key], 0);
+  const [feed, setFeed] = useState(false);
+  const [stage, setStage] = useState(-1);
+  const events = m.events.filter(
+    (e) => stage < 0 || Number(e.seconds >= 420) === stage,
+  );
+  const stats = t("Статистика", "Stats"),
+    timeline = t("Килл-чат", "Kill feed");
   return (
-    <section className="card padded lsMatch">
-      <h2>{t("Статистика матча", "Match statistics")} · DEMO</h2>
-      <p>
-        {t("Точность", "Accuracy")} {ratio(sum("hits"), sum("shots"))}% ·{" "}
-        {t("В голову", "Head hits")} {ratio(sum("heads"), sum("hits"))}%
-      </p>
-      <p>
-        {t(
-          "Точность — доля попаданий среди выстрелов. В голову — доля попаданий в голову среди всех попаданий.",
-          "Accuracy is hits per shot. Head hits are a share of all hits.",
-        )}
-      </p>
-      {[m.a, m.b].map((id) => (
-        <section key={id}>
-          <h3>{families[id]}</h3>
-          <div className="lsScroll">
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    t("Игрок", "Player"),
-                    t("Убийства", "Kills"),
-
-                    t("Урон", "Damage"),
-                    t("Точность", "Accuracy"),
-                    t("В голову", "Head hits"),
-                    t("КПД", "Impact"),
-                  ].map((s) => (
-                    <th key={s}>{s}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {m.lineup
-                  .filter((p) => p.family === id)
-                  .map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <Link href={"/players/" + p.id + "?season=" + m.season}>
-                          {p.name}
-                        </Link>
-                      </td>
-                      <td>{p.kills}</td>
-
-                      <td>{p.damage}</td>
-                      <td>{ratio(p.hits, p.shots)}%</td>
-                      <td>{ratio(p.heads, p.hits)}%</td>
-                      <td>{impact(p).toFixed(2)}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-      <h3>
-        {t("Хронология убийств", "Kill timeline")} · {m.events.length}
-      </h3>
-      <p>
-        {t(
-          "Демособытия и попадания смоделированы. Время — от начала ВЗП.",
-          "Simulated events and shots. Time since match start.",
-        )}
-      </p>
-      <ol className="lsFeed">
-        {m.events.map(({ seconds, killer, victim }, i) => (
-          <li key={i}>
-            <time>
-              {String(Math.floor(seconds / 60)).padStart(2, "0")}:
-              {String(seconds % 60).padStart(2, "0")}
-            </time>
-            <small>
-              {seconds < 420 ? t("Атака", "Attack") : t("Бой", "Fight")}
-            </small>
-            <strong>{players.get(killer)?.name}</strong>
-            <Crosshair size={15} aria-label={t("убил", "killed")} />
-            <span>{players.get(victim)?.name}</span>
-          </li>
+    <section className="card padded lsMatch report" data-feed={feed}>
+      <div className="reportHead">
+        <h2>
+          {t("Статистика матча", "Match statistics")} <small>DEMO</small>
+        </h2>
+        <div title={t("Попадания от всех выстрелов", "Hits per shot")}>
+          {t("Точность", "Accuracy")} <b>{ratio(sum("hits"), sum("shots"))}%</b>
+        </div>
+        <div
+          title={t(
+            "Доля попаданий в голову среди всех попаданий",
+            "Head hits per hit",
+          )}
+        >
+          {t("В голову", "Head hits")}{" "}
+          <b>{ratio(sum("heads"), sum("hits"))}%</b>
+        </div>
+      </div>
+      <div className="reportTabs">
+        {[stats, timeline].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={feed === !!i}
+            onClick={() => setFeed(!!i)}
+          >
+            {name}
+          </button>
         ))}
-      </ol>
+      </div>
+      <div className="reportBody">
+        <div className="scoreTables">
+          {[m.a, m.b].map((id, i) => {
+            const team = m.lineup.filter((p) => p.family === id);
+            const best = Math.max(...team.map(impact));
+            return (
+              <section className="scoreTeam" key={id}>
+                <h3>
+                  <Link href={"/families/" + id + "?season=" + m.season}>
+                    {families[id]}
+                  </Link>
+                  {id === m.winner && (
+                    <Trophy aria-label={t("Победа", "Win")} size={15} />
+                  )}
+                  <b>{m.score[i]}</b>
+                </h3>
+                <div className="lsScroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          t("Игрок", "Player"),
+                          t("Убийства", "Kills"),
+                          t("Урон", "Damage"),
+                          t("Точность", "Accuracy"),
+                          t("В голову", "Head hits"),
+                          t("КПД", "Impact"),
+                        ].map((s, col) => (
+                          <th key={s} title={s} aria-label={s}>
+                            <span>{s}</span>
+                            <abbr aria-hidden="true">
+                              {
+                                [
+                                  s,
+                                  t("Уб.", "K"),
+                                  t("Урон", "DMG"),
+                                  t("Точн.", "Acc."),
+                                  t("Гол.", "HS"),
+                                  s,
+                                ][col]
+                              }
+                            </abbr>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {team.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <Link
+                              href={"/players/" + p.id + "?season=" + m.season}
+                            >
+                              {p.name}
+                            </Link>
+                          </td>
+                          <td>{p.kills}</td>
+                          <td>{p.damage}</td>
+                          <td>{ratio(p.hits, p.shots)}%</td>
+                          <td>{ratio(p.heads, p.hits)}%</td>
+                          <td>
+                            <b
+                              className={
+                                impact(p) === best ? "bestImpact" : undefined
+                              }
+                            >
+                              {impact(p).toFixed(2)}
+                            </b>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+        <section className="eventPanel">
+          <h3>
+            {timeline} <small>{events.length}</small>
+          </h3>
+          <div className="stageSwitch">
+            {[t("Все", "All"), t("Атака", "Attack"), t("Бой", "Fight")].map(
+              (s, i) => (
+                <button
+                  key={s}
+                  onClick={() => setStage(i - 1)}
+                  aria-pressed={stage === i - 1}
+                >
+                  {s}
+                </button>
+              ),
+            )}
+          </div>
+          <ol
+            key={stage}
+            className="eventRows"
+            tabIndex={0}
+            aria-label={t("Время от начала ВЗП", "Time from match start")}
+          >
+            {events.map(({ seconds, killer, victim }, i) => (
+              <li key={i}>
+                <time
+                  title={
+                    seconds < 420 ? t("Атака", "Attack") : t("Бой", "Fight")
+                  }
+                >
+                  {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+                  {String(seconds % 60).padStart(2, "0")}
+                </time>
+                <strong>{players.get(killer)?.name}</strong>
+                <Crosshair size={14} aria-label={t("убил", "killed")} />
+                <span>{players.get(victim)?.name}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
     </section>
   );
 }

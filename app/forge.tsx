@@ -10,23 +10,25 @@ import {
 } from "react";
 
 // Asset id, spawn pixel on the local overview, and original Forge coordinates.
-export const spawns: Record<string, [number, number, number, number, number, number]> =
-  {
-    Мусорка: [0, 1628, 3614, -485.96422142214215, -1694.9679342934287, 6],
-    "Тупик Миррор": [1, 2279, 3213, 1344.8047929792979, -568.0974347434737, 6],
-    "Малая нефть": [2, 2345, 3765, 1532.0305468046804, -2120.7527002700263, 7],
-    Татушка: [3, 2280, 3618, 1349.5513613861388, -1707.098053555355, 7],
-    "Сенди Шорс": [4, 2443, 1647, 1809.08950270027, 3837.24544329433, 7],
-    Байкерка: [5, 1823, 1695, 61.83255449578605, 3701.7172074235004, 8],
-    Ветряки: [6, 2567, 2269, 2156.1224139431188, 2087.538947854325, 6],
-    Муравейник: [7, 1916, 3734, 325.52317731773184, -2033.5564806480643, 7],
-    Мясо: [8, 1761, 3802, -110.98531728172811, -2223.9466134113404, 7],
-    "Палето Бей": [9, 1722, 766, -219.6289941494149, 6315.657346984699, 7],
-    Лесопилка: [10, 1612, 1131, -529.476894574075, 5288.911669320785, 6],
-    "Миррор Парк": [11, 2204, 3241, 1136.3073807380738, -645.2731210621056, 7],
-    Киностудия: [12, 1399, 3197, -1128.6847434743474, -521.6865436543649, 6],
-    "Биз стройка": [13, 2164, 2172, 1022.2139401440145, 2360.886869936994, 7],
-  };
+export const spawns: Record<
+  string,
+  [number, number, number, number, number, number]
+> = {
+  Мусорка: [0, 1628, 3614, -485.96422142214215, -1694.9679342934287, 6],
+  "Тупик Миррор": [1, 2279, 3213, 1344.8047929792979, -568.0974347434737, 6],
+  "Малая нефть": [2, 2345, 3765, 1532.0305468046804, -2120.7527002700263, 7],
+  Татушка: [3, 2280, 3618, 1349.5513613861388, -1707.098053555355, 7],
+  "Сенди Шорс": [4, 2443, 1647, 1809.08950270027, 3837.24544329433, 7],
+  Байкерка: [5, 1823, 1695, 61.83255449578605, 3701.7172074235004, 8],
+  Ветряки: [6, 2567, 2269, 2156.1224139431188, 2087.538947854325, 6],
+  Муравейник: [7, 1916, 3734, 325.52317731773184, -2033.5564806480643, 7],
+  Мясо: [8, 1761, 3802, -110.98531728172811, -2223.9466134113404, 7],
+  "Палето Бей": [9, 1722, 766, -219.6289941494149, 6315.657346984699, 7],
+  Лесопилка: [10, 1612, 1131, -529.476894574075, 5288.911669320785, 6],
+  "Миррор Парк": [11, 2204, 3241, 1136.3073807380738, -645.2731210621056, 7],
+  Киностудия: [12, 1399, 3197, -1128.6847434743474, -521.6865436543649, 6],
+  "Биз стройка": [13, 2164, 2172, 1022.2139401440145, 2360.886869936994, 7],
+};
 export function spawnURL(name: string) {
   const [, , , x, y, z] = spawns[name];
   return `https://forge.plebmasters.de/map/?x=${x}&y=${y}&z=${z}&b=Realmap&o=`;
@@ -40,10 +42,14 @@ const midpoint = (a: XY, b?: XY) =>
   b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
 
 // World drafts use a single level-6 frame centred on the 3600 × 4600 overview.
-// Frame the coastlines inside the overview’s baked-in ocean margins.
-const worldZoom = Math.log2(1024 / 2480) - 3;
-const overviewY = 3280;
-const overview = { x: 500, y: 500 + ((overviewY - 2300) * 8000) / 576, zoom: worldZoom };
+// Fit the full map width, preserving the original 16:9 draft coordinates.
+const worldZoom = Math.log2(1024 / 3600) - 3;
+const lateAnchor = {
+  x: 500 + ((1520 - 1800) * 8000) / 1024,
+  y: 500 + ((2725 - 2300) * 8000) / 576,
+};
+const overviewY = 2300;
+const overview = { ...home, zoom: worldZoom };
 const ease = (t: number) => {
   const u = Math.max(0, Math.min(1, t));
   return u * u * (3 - 2 * u);
@@ -74,6 +80,7 @@ export function useForge(
   handleWheel: (event: WheelEvent) => boolean,
 ) {
   const world = name === "world";
+  const vertical = world ? 16 / 9 : 1;
   const initial = world ? overview : { ...home, zoom: branding(name).zoom };
   const flight = useRef(0);
   function stop() {
@@ -107,7 +114,10 @@ export function useForge(
         pixels: number,
       ) {
         const ratio = (factor * 1000) / pixels;
-        const margin = Math.min(radius + ratio, (extent * ratio) / 2);
+        const margin = Math.min(
+          radius * (pixels === 576 ? vertical : 1) + ratio,
+          (extent * ratio) / 2,
+        );
         return Math.max(
           500 - center * ratio + margin,
           Math.min(value, 500 + (extent - center) * ratio - margin),
@@ -123,12 +133,16 @@ export function useForge(
   function fly(from: Camera, to: Camera) {
     stop();
     const span = Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y));
-    const high = Math.max(worldZoom + 6 - base,
-      Math.min(from.zoom, to.zoom, Math.log2(640 / Math.max(1, span))));
+    const high = Math.max(
+      worldZoom + 6 - base,
+      Math.min(from.zoom, to.zoom, Math.log2(640 / Math.max(1, span))),
+    );
     const lift = from.zoom - high > 0.05;
     const descent = to.zoom - high > 0.05;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        (!lift && !descent && span * scale < 1)) {
+    if (
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      (!lift && !descent && span * scale < 1)
+    ) {
       moveCamera(to);
       return;
     }
@@ -160,11 +174,14 @@ export function useForge(
   useLayoutEffect(() => {
     // A card opens a fresh editor in spawn-relative coordinates.
     if (name && !world) {
-      fly({
-        x: 500 + ((1800 - cx) * factor * 1000) / 1024,
-        y: 500 + ((overviewY - cy) * factor * 1000) / 576,
-        zoom: worldZoom + 6 - base,
-      }, initial);
+      fly(
+        {
+          x: 500 + ((1800 - cx) * factor * 1000) / 1024,
+          y: 500 + ((overviewY - cy) * factor * 1000) / 576,
+          zoom: worldZoom + 6 - base,
+        },
+        initial,
+      );
     }
     const node = canvas.current;
     node?.addEventListener("pointerdown", stop, true);
@@ -177,13 +194,14 @@ export function useForge(
   }, [name]);
 
   const width = 1000 / scale;
+  const height = width * vertical;
   const offsetX = camera.x - width / 2,
-    offsetY = camera.y - width / 2;
+    offsetY = camera.y - height / 2;
   const screen = (e: { clientX: number; clientY: number }) => {
     const r = canvas.current!.getBoundingClientRect();
     return {
       x: ((e.clientX - r.left) * 1000) / r.width,
-      y: ((e.clientY - r.top) * 1000) / r.height,
+      y: 500 + ((e.clientY - r.top) / r.height - 0.5) * 1000 * vertical,
     };
   };
   function navigate(cam: Camera, from: XY, to: XY, change: number) {
@@ -261,6 +279,7 @@ export function useForge(
     scale,
     offsetX,
     offsetY,
+    height,
     jump: (name: string) => {
       const target = sites.find((s) => s.name === name);
       if (target) {
@@ -273,7 +292,7 @@ export function useForge(
       fly(camera, initial);
     },
     center: (p: XY) => setCamera({ ...camera, x: p.x, y: p.y }),
-    viewBox: [offsetX, offsetY, width, width].join(" "),
+    viewBox: [offsetX, offsetY, width, height].join(" "),
   };
 }
 
@@ -342,14 +361,14 @@ export function WorldBackdrop({
       site.x + margin >= view.offsetX &&
       site.y + margin >= view.offsetY &&
       site.x - margin <= view.offsetX + 1000 / view.scale &&
-      site.y - margin <= view.offsetY + 1000 / view.scale
+      site.y - margin <= view.offsetY + view.height
     );
   });
   // Paint the nearest detailed terrain last where neighbouring crops overlap.
   const distanceToView = (site: (typeof sites)[number]) =>
     Math.hypot(
       site.x - view.offsetX - 500 / view.scale,
-      ((site.y - view.offsetY - 500 / view.scale) * 9) / 16,
+      ((site.y - view.offsetY - view.height / 2) * 9) / 16,
     );
   visible.sort((a, b) => distanceToView(b) - distanceToView(a));
   return (
@@ -368,26 +387,49 @@ export function WorldBackdrop({
             <ArenaBackdrop name={s.name} detail={view.scale * s.ratio} />
           </g>
         ))}
-      {visible.filter((site) => labels && site.name === selected).map(({ name, id, transform, ratio, logo }) => (
-        <g key={id} transform={transform}>
-          <Callouts
-            name={name}
-            scale={view.scale * ratio}
-            labels={labels && view.zoom > 4}
-          />
-          {view.zoom > 4 && (
-            <image
-              href="/late.png"
-              x={logo.x - logo.size / 2}
-              y={logo.y - (logo.size * 8) / 9}
-              width={logo.size}
-              height={(logo.size * 16) / 9}
-              opacity={0.22}
-              preserveAspectRatio="none"
-            />
-          )}
+      {view.zoom <= 4 && (
+        <g
+          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(${1 / view.scale} ${16 / 9 / view.scale})`}
+          opacity={0.78}
+          style={{ filter: "drop-shadow(0 1px 3px #000b)" }}
+        >
+          <image href="/late.png" x={-44} y={-15} width={30} height={30} />
+          <text
+            x={-11}
+            y={10}
+            fill="white"
+            fontFamily="Inter Variable, sans-serif"
+            fontWeight={900}
+            fontSize={29}
+            letterSpacing={-1.6}
+            transform="skewX(-10)"
+          >
+            late
+          </text>
         </g>
-      ))}
+      )}
+      {visible
+        .filter((site) => labels && site.name === selected)
+        .map(({ name, id, transform, ratio, logo }) => (
+          <g key={id} transform={transform}>
+            <Callouts
+              name={name}
+              scale={view.scale * ratio}
+              labels={labels && view.zoom > 4}
+            />
+            {view.zoom > 4 && (
+              <image
+                href="/late.png"
+                x={logo.x - logo.size / 2}
+                y={logo.y - (logo.size * 8) / 9}
+                width={logo.size}
+                height={(logo.size * 16) / 9}
+                opacity={0.22}
+                preserveAspectRatio="none"
+              />
+            )}
+          </g>
+        ))}
     </g>
   );
 }
@@ -402,12 +444,13 @@ export function WorldLinks({
   width: number;
   jump: (name: string) => void;
 }) {
-  const height = (width * 9) / 16;
+  if (view.zoom > 4) return null;
+  const height = width;
   const anchors = sites
     .map((s) => ({
       name: s.name,
       x: ((s.x - view.offsetX) * view.scale * width) / 1000,
-      y: ((s.y - view.offsetY) * view.scale * height) / 1000,
+      y: ((s.y - view.offsetY) * height) / view.height,
     }))
     .filter((p) => p.x > 0 && p.x < width && p.y > 0 && p.y < height);
   const compact = width < 560;
@@ -420,11 +463,12 @@ export function WorldLinks({
   return (
     <>
       {[-1, 1].map((side) => {
-        const list = (side < 0 ? sorted.slice(0, split) : sorted.slice(split))
-          .sort((a, b) => a.y - b.y);
+        const list = (
+          side < 0 ? sorted.slice(0, split) : sorted.slice(split)
+        ).sort((a, b) => a.y - b.y);
         const right = side > 0;
         const edge = right ? 54 : 0;
-        let last = (step / 2 + 2) - step;
+        let last = step / 2 + 2 - step;
         return list.map(({ name, x, y }, i) => {
           const top = Math.max(
             last + step,
@@ -447,7 +491,11 @@ export function WorldLinks({
                 type="button"
                 onClick={() => jump(name)}
                 style={{
-                  ...(compact && { fontSize: 11, padding: "2px 5px", minHeight: 22 }),
+                  ...(compact && {
+                    fontSize: 11,
+                    padding: "2px 5px",
+                    minHeight: 22,
+                  }),
                   left: left - x,
                   top: top - y,
                   transform:
