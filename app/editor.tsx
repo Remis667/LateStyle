@@ -82,6 +82,7 @@ function readDraft(key: string) {
       !data.every(
         (p) =>
           p &&
+          (p.zoneName === undefined || typeof p.zoneName === "string") &&
           Number.isFinite(p.x) &&
           Number.isFinite(p.y) &&
           [0, 1, 2, PEN].includes(p.tool) &&
@@ -205,7 +206,11 @@ export default function Editor() {
     return (
       <section className="atlas">
         <div className="atlasHead">
-          <h1>{t("Карты ВЗП", "Maps")}</h1>
+          <h1>
+            {size === "all"
+              ? t("Карта GTA", "GTA map")
+              : t("Карты ВЗП", "Maps")}
+          </h1>
           <div role="group" aria-label={t("Размер карты", "Map size")}>
             {["all", "small", "large"].map((key, i) => (
               <button
@@ -425,8 +430,10 @@ function Draft({
   const world = !!worldPhase;
   const [flying, setFlying] = useState(false);
   const [destination, setDestination] = useState(-1);
-  const storageKey =
-    world && destination >= 0
+  const [gcl, setGcl] = useState(false);
+  const storageKey = gcl
+    ? "draft-world-gcl-v1"
+    : world && destination >= 0
       ? "draft-world-area-v1-" +
         locations[destination].key +
         "-" +
@@ -828,6 +835,8 @@ function Draft({
   function add(x: number, y: number) {
     if (tool === MOUSE || tool === ERASER) return;
     const point: Point = { x, y, tool, size: drawSize, color: ink };
+    if (gcl && tool === ZONE)
+      point.zoneName = t("Зона ГЦЛ ", "GCL zone ") + (zones.length + 1);
     if (tool === 1) {
       point.routeId = activeRoute ? routeId : crypto.randomUUID();
       setRouteId(point.routeId);
@@ -897,6 +906,32 @@ function Draft({
       </div>
     );
   const area = world ? destination : map;
+  const zones = points.flatMap((p, i) => (p.tool === ZONE ? [{ p, i }] : []));
+  function swap(mode: boolean) {
+    if (mode === gcl || (failed && !confirmSwitch())) return;
+    setGcl(mode);
+    goTo(-1);
+    pick(MOUSE);
+  }
+  function confirmSwitch() {
+    return window.confirm(
+      t(
+        "Изменения не сохранены. Сменить слой?",
+        "Unsaved changes. Switch layers?",
+      ),
+    );
+  }
+  function visit(i: number) {
+    if (i < 0) {
+      view.reset();
+      set({ ...current, selected: -1 });
+      return;
+    }
+    pick(MOUSE);
+    set({ ...current, selected: i });
+    view.visitZone(points[i]);
+  }
+
   const displayed = preview ?? points;
   const logo = branding(!world && forgeSource ? maps[map] : "");
   const logoHeight = logo.size * (forgeSource ? 16 / 9 : 1);
@@ -941,44 +976,88 @@ function Draft({
       )}
       {worldPhase && (
         <div className="worldNav">
-          <div className="areaSelect">
-            <Picker<number>
-              label={t("Перейти к ВЗП", "Go to match area")}
-              value={destination}
-              options={[
-                [-1, t("Вся карта GTA", "Full GTA map")],
-                ...locations.map(({ name, large }, i): [number, string] => [
-                  i,
-                  name +
-                    " · " +
-                    (large ? t("Большая", "Large") : t("Малая", "Small")),
-                ]),
-              ]}
-              change={goTo}
-            />
-          </div>
-
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              goTo(destination);
-              canvas.current?.scrollIntoView({ block: "nearest" });
-            }}
+          <div
+            className="zoneMode"
+            role="group"
+            aria-label={t("Слой зон", "Zone layer")}
           >
-            <LocateFixed size={17} />
-            {t("Перейти", "Go")}
-          </button>
-          <Picker<number>
-            label={t("Этап", "Phase")}
-            value={worldPhase.phase}
-            options={[
-              [0, t("Атака", "Attack")],
-              [1, t("Бой", "Battle")],
-            ]}
-            change={worldPhase.change}
-          />
-          {destination >= 0 && <SideRates indices={[destination]} compact />}
+            <button aria-pressed={!gcl} onClick={() => swap(false)}>
+              {t("ВЗП", "VZP")}
+            </button>
+            <button aria-pressed={gcl} onClick={() => swap(true)}>
+              {t("ГЦЛ", "GCL")}
+            </button>
+          </div>
+          {gcl ? (
+            <>
+              <div className="areaSelect">
+                <Picker<number>
+                  label={t("Зоны ГЦЛ", "GCL zones")}
+                  value={points[selected]?.tool === ZONE ? selected : -1}
+                  options={[
+                    [-1, t("Вся карта GTA", "Full GTA map")],
+                    ...zones.map(({ i, p }): [number, string] => [
+                      i,
+                      p.zoneName || "GCL",
+                    ]),
+                  ]}
+                  change={visit}
+                />
+              </div>
+              <button
+                className="btn"
+                onClick={() => {
+                  pick(ZONE);
+                  set({ ...current, selected: -1 });
+                }}
+              >
+                {t("+ Зона ГЦЛ", "+ GCL zone")}
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="areaSelect">
+                <Picker<number>
+                  label={t("Перейти к ВЗП", "Go to match area")}
+                  value={destination}
+                  options={[
+                    [-1, t("Вся карта GTA", "Full GTA map")],
+                    ...locations.map(({ name, large }, i): [number, string] => [
+                      i,
+                      name +
+                        " · " +
+                        (large ? t("Большая", "Large") : t("Малая", "Small")),
+                    ]),
+                  ]}
+                  change={goTo}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  goTo(destination);
+                  canvas.current?.scrollIntoView({ block: "nearest" });
+                }}
+              >
+                <LocateFixed size={17} />
+                {t("Перейти", "Go")}
+              </button>
+              <Picker<number>
+                label={t("Этап", "Phase")}
+                value={worldPhase.phase}
+                options={[
+                  [0, t("Атака", "Attack")],
+                  [1, t("Бой", "Battle")],
+                ]}
+                change={worldPhase.change}
+              />
+              {destination >= 0 && (
+                <SideRates indices={[destination]} compact />
+              )}
+            </>
+          )}
         </div>
       )}
 
@@ -1012,7 +1091,9 @@ function Draft({
             title={
               world ? t("Вся карта", "Overview") : t("К спавну", "Reset view")
             }
-            onClick={world ? () => goTo(-1) : view.reset}
+            onClick={
+              gcl ? () => visit(-1) : world ? () => goTo(-1) : view.reset
+            }
           >
             <LocateFixed />
             <span>
@@ -1096,7 +1177,31 @@ function Draft({
           ) : (
             <span className="toolHint">{hints[tool]}</span>
           )}
-          {forgeSource && (world || guides[maps[map]]) && (
+          {gcl && points[selected]?.tool === ZONE && (
+            <label className="zoneName">
+              {t("Название зоны", "Zone name")}
+              <input
+                key={selected + "-" + points[selected].zoneName}
+                defaultValue={points[selected].zoneName}
+                maxLength={30}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                onBlur={(e) => {
+                  const zoneName = e.currentTarget.value.trim();
+                  if (zoneName && zoneName !== points[selected].zoneName)
+                    commit({
+                      points: points.map((p, i) =>
+                        i === selected ? { ...p, zoneName } : p,
+                      ),
+                      selected,
+                    });
+                  else e.currentTarget.value = points[selected].zoneName ?? "";
+                }}
+              />
+            </label>
+          )}
+          {!gcl && forgeSource && (world || guides[maps[map]]) && (
             <button
               type="button"
               className="guideToggle"
@@ -1113,10 +1218,15 @@ function Draft({
           </h3>
           {!points.length && (
             <p>
-              {t(
-                "Добавьте первую метку на карту.",
-                "Place the first marker on the map.",
-              )}
+              {gcl
+                ? t(
+                    "Выберите «Зона» и нажмите на карту, чтобы добавить зону ГЦЛ.",
+                    "Choose Zone and tap the map to add a GCL zone.",
+                  )
+                : t(
+                    "Добавьте первую метку на карту.",
+                    "Place the first marker on the map.",
+                  )}
             </p>
           )}
           <div>
@@ -1446,6 +1556,7 @@ function Draft({
                     </>
                   )}
                   <Marks
+                    stretch={view.stretch}
                     width={(canvasWidth * 1000) / spanX}
                     points={displayed}
                     wide={!!forgeSource}
@@ -1457,7 +1568,7 @@ function Draft({
               </button>
               {world && (
                 <>
-                  {tool === MOUSE && (
+                  {!gcl && tool === MOUSE && (
                     <WorldLinks
                       view={view}
                       width={canvasWidth}

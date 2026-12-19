@@ -6,6 +6,7 @@ export const MOUSE = 4,
   PEN = 3,
   ZONE = 2;
 export type Point = {
+  zoneName?: string;
   routeId?: string;
   x: number;
   y: number;
@@ -84,37 +85,71 @@ export function Brush({
       {tool !== 1 && (
         <div className="brushSizes" role="group" aria-label={label}>
           <span>{label}</span>
-          <input
-            type="range"
-            min={limitSize(tool, 0)}
-            max={limitSize(tool, 999)}
-            value={size}
-            aria-label={label}
-            onChange={(e) => change(e.target.valueAsNumber, color)}
-          />
-          <label>
-            <input
-              type="number"
-              aria-label={label}
-              title={label}
-              min={limitSize(tool, 0)}
-              max={limitSize(tool, 999)}
-              value={typed ?? size}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-                if (e.key === "Escape") type(null);
-              }}
-              onBlur={() => {
-                if (typed) {
-                  const n = limitSize(tool, Number(typed));
-                  if (n !== size) change(n, color);
-                }
-                type(null);
-              }}
-            />
-          </label>
+          <div className="sizeStepper">
+            <button
+              type="button"
+              aria-label={t("Уменьшить", "Decrease")}
+              disabled={size <= limitSize(tool, 0)}
+              onClick={() => change(limitSize(tool, size - 1), color)}
+            >
+              −
+            </button>
+            <label>
+              <input
+                type="number"
+                aria-label={label}
+                title={label}
+                min={limitSize(tool, 0)}
+                max={limitSize(tool, 999)}
+                value={typed ?? size}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => type(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") type(null);
+                }}
+                onBlur={() => {
+                  if (typed) {
+                    const n = limitSize(tool, Number(typed));
+                    if (n !== size) change(n, color);
+                  }
+                  type(null);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              aria-label={t("Увеличить", "Increase")}
+              disabled={size >= limitSize(tool, 999)}
+              onClick={() => change(limitSize(tool, size + 1), color)}
+            >
+              +
+            </button>
+          </div>
+          <div className="sizeSamples">
+            {(tool === PEN
+              ? [2, 5, 10, 16, 24]
+              : tool === ZONE
+                ? [50, 100, 170, 340, 600]
+                : [16, 24, 36, 48, 72]
+            ).map((v, i) => (
+              <button
+                type="button"
+                key={v}
+                title={label + " · " + v}
+                aria-label={label + " " + v}
+                aria-pressed={size === v}
+                onClick={() => change(v, color)}
+              >
+                <i
+                  style={{
+                    width: tool === PEN ? 18 : 5 + 3 * i,
+                    height: tool === PEN ? 2 + 2 * i : 5 + 3 * i,
+                  }}
+                />
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -122,6 +157,7 @@ export function Brush({
 }
 
 export function Marks({
+  stretch = 1,
   width,
   points,
   selected,
@@ -129,6 +165,7 @@ export function Marks({
   scale,
   interactive,
 }: {
+  stretch?: number;
   width: number;
   points: Point[];
   selected: number;
@@ -170,7 +207,7 @@ export function Marks({
       {points
         .map((p, i) => ({ ...p, i, waypoint: waypointNumbers.get(p) }))
         .sort((a, b) => b.tool - a.tool)
-        .map(({ x, y, tool, i, size, color, path, waypoint }) => {
+        .map(({ x, y, tool, i, size, color, path, waypoint, zoneName }) => {
           const r =
             tool === 1 ? 3 : (size ?? (tool === 0 ? 50 : defaults[tool])) / 2;
           const ink = color ?? "white";
@@ -184,7 +221,7 @@ export function Marks({
             <g
               key={i}
               data-index={i}
-              transform={`translate(${x} ${y}) scale(${zoom} ${aspect * zoom})`}
+              transform={`translate(${x} ${y}) scale(${zoom} ${aspect * zoom * (tool === PEN || tool === ZONE ? 1 : stretch)})`}
             >
               {path ? (
                 <polyline
@@ -212,6 +249,22 @@ export function Marks({
                       strokeWidth={Math.min(4, r / 5)}
                       style={{ filter: "drop-shadow(0 0 5px " + ink + ")" }}
                     />
+                  )}
+                  {tool === ZONE && zoneName && (
+                    <text
+                      textAnchor="middle"
+                      pointerEvents="none"
+                      transform={`scale(${1 / scale} ${stretch / scale})`}
+                      y={(-r * scale) / stretch - 7}
+                      fill="#fff"
+                      stroke="#111"
+                      strokeWidth="3"
+                      paintOrder="stroke"
+                      fontSize="13"
+                      fontWeight="700"
+                    >
+                      {zoneName}
+                    </text>
                   )}
                   {tool !== ZONE && (
                     <circle

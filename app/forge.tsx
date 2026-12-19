@@ -45,8 +45,8 @@ const midpoint = (a: XY, b?: XY) =>
 // Fit the full map width, preserving the original 16:9 draft coordinates.
 const worldZoom = Math.log2(1024 / 3600) - 3;
 const lateAnchor = {
-  x: 500 + ((1520 - 1800) * 8000) / 1024,
-  y: 500 + ((2725 - 2300) * 8000) / 576,
+  x: 500 + ((1375 - 1800) * 8000) / 1024,
+  y: 500 + ((1730 - 2300) * 8000) / 576,
 };
 const overviewY = 2300;
 const overview = { ...home, zoom: worldZoom };
@@ -93,9 +93,16 @@ export function useForge(
   }, [name, canvas]);
   const vertical = 16 / 9 / aspect;
   // Fit the island at overview zoom and retain native detail near each area.
-  const scaleAt = (zoom: number) =>
+  const scaleYAt = (zoom: number) =>
     2 ** zoom *
     (world ? 1 + (Math.min(1, 1 / aspect) - 1) * ease(-zoom / 4) : 1);
+  // Fill the ocean margins only at overview level. Local tactics keep their native projection.
+  const scaleAt = (zoom: number) =>
+    scaleYAt(zoom) *
+    (world
+      ? 1 +
+        (Math.min(2.4, Math.max(1, 1.24 * aspect)) - 1) * ease(-(zoom + 2) / 4)
+      : 1);
   const initial = world ? overview : { ...home, zoom: branding(name).zoom };
   const flight = useRef(0);
   function stop() {
@@ -130,7 +137,7 @@ export function useForge(
       ) {
         const ratio = (factor * 1000) / pixels;
         const margin = Math.min(
-          radius * (pixels === 576 ? vertical : 1) + ratio,
+          (pixels === 576 ? (500 * vertical) / scaleYAt(zoom) : radius) + ratio,
           (extent * ratio) / 2,
         );
         return Math.max(
@@ -209,7 +216,7 @@ export function useForge(
   }, [name]);
 
   const width = 1000 / scale;
-  const height = width * vertical;
+  const height = (1000 * vertical) / scaleYAt(camera.zoom);
   const offsetX = camera.x - width / 2,
     offsetY = camera.y - height / 2;
   const screen = (e: { clientX: number; clientY: number }) => {
@@ -232,8 +239,8 @@ export function useForge(
         (to.x - 500) / scaleAt(zoom),
       y:
         cam.y +
-        (from.y - 500) / scaleAt(cam.zoom) -
-        (to.y - 500) / scaleAt(zoom),
+        (from.y - 500) / scaleYAt(cam.zoom) -
+        (to.y - 500) / scaleYAt(zoom),
     };
   }
   function zoomBy(amount: number, anchor: XY = home) {
@@ -302,6 +309,13 @@ export function useForge(
     offsetY,
     height,
     aspect,
+    stretch: scale / scaleYAt(camera.zoom),
+    visitZone: (p: XY & { size?: number }) =>
+      fly(camera, {
+        x: p.x,
+        y: p.y,
+        zoom: Math.min(2, Math.log2(280 / (p.size ?? 170))),
+      }),
     jump: (name: string) => {
       const target = sites.find((s) => s.name === name);
       if (target) {
@@ -411,7 +425,7 @@ export function WorldBackdrop({
         ))}
       {view.zoom < 2.25 && (
         <g
-          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(60 106.6667) rotate(-8)`}
+          transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(${60 / view.stretch} 106.6667) rotate(-8)`}
           opacity={0.84 * Math.max(0, Math.min(1, (2.25 - view.zoom) / 0.85))}
           style={{ filter: "drop-shadow(0 1px 3px #000b)" }}
         >

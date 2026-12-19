@@ -2571,3 +2571,127 @@ html:has(.studioFull) {
     gap: 3px;
   }
 }
+.zoneMode,
+.sizeStepper,
+.sizeSamples {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 11px;
+  background: #101010;
+  border: 1px solid #ffffff15;
+  padding: 3px;
+}
+.zoneMode button,
+.brush .sizeStepper button,
+.brush .sizeSamples button {
+  background: transparent;
+  color: #aaa;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.zoneMode button {
+  padding: 0 15px;
+  height: 34px;
+  font-size: 13px;
+}
+.zoneMode button[aria-pressed="true"],
+.brush .sizeSamples button[aria-pressed="true"] {
+  background: #eee;
+  color: #101010;
+}
+.zoneMode button:hover,
+.brush .sizeStepper button:hover,
+.brush .sizeSamples button:hover {
+  box-shadow: inset 0 0 0 1px #888;
+}
+.brush .brushSizes {
+  grid-template-columns: 1fr auto;
+  gap: 10px 4px;
+  min-width: 0;
+  width: 100%;
+}
+.brush .sizeStepper {
+  gap: 0;
+  padding: 2px;
+}
+.brush .sizeStepper button {
+  width: 26px;
+  height: 28px;
+  font-size: 17px;
+}
+.brush .sizeStepper input[type="number"] {
+  appearance: textfield;
+  width: 38px;
+  padding: 0;
+  height: 26px;
+  color: white;
+  font-size: 13px;
+  font-weight: 650;
+  background: transparent;
+  border: none;
+  outline-offset: 0;
+}
+.sizeStepper input::-webkit-inner-spin-button,
+.sizeStepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.sizeSamples {
+  grid-column: 1/-1;
+  justify-content: space-between;
+}
+.brush .sizeSamples button {
+  height: 32px;
+  flex: 1;
+  min-width: 0;
+}
+.brush .sizeSamples i {
+  display: block;
+  background: currentColor;
+  box-shadow: none;
+  border-radius: 20px;
+  aspect-ratio: auto;
+}
+.zoneName {
+  display: grid;
+  gap: 6px;
+  color: #ccc;
+  font-size: 12px;
+}
+.zoneName input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border-radius: 9px;
+  padding: 0 9px;
+}
+.worldNav .areaSelect {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .studioFull .zoneMode {
+    position: absolute;
+    top: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .studioFull .zoneMode button {
+    height: 28px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 530px) {
+  .worldNav .zoneMode {
+    flex: 1;
+  }
+  .worldNav .zoneMode button {
+    flex: 1;
+  }
+  .worldNav .areaSelect {
+    width: 100%;
+  }
+}
