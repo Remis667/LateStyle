@@ -850,8 +850,6 @@ function Draft({
   function add(x: number, y: number) {
     if (tool === MOUSE || tool === ERASER) return;
     const point: Point = { x, y, tool, size: drawSize, color: ink };
-    if (gcl && tool === ZONE)
-      point.zoneName = t("Зона ГЦЛ ", "GCL zone ") + (zones.length + 1);
     if (tool === 1) {
       point.routeId = activeRoute ? routeId : crypto.randomUUID();
       setRouteId(point.routeId);
@@ -921,7 +919,9 @@ function Draft({
       </div>
     );
   const area = world ? destination : map;
-  const zones = points.flatMap((p, i) => (p.tool === ZONE ? [{ p, i }] : []));
+  const zones = points.flatMap((p, i) =>
+    p.tool === ZONE && p.zoneName ? [{ p, i }] : [],
+  );
   function swap(mode: boolean) {
     if (mode === gcl || (failed && !confirmSwitch())) return;
     setGcl(mode);
@@ -1020,7 +1020,7 @@ function Draft({
                   value={
                     district
                       ? -2 - districtIndex
-                      : points[selected]?.tool === ZONE
+                      : points[selected]?.zoneName
                         ? selected
                         : -1
                   }
@@ -1044,7 +1044,7 @@ function Draft({
                   visit(
                     district
                       ? -2 - districtIndex
-                      : points[selected]?.tool === ZONE
+                      : points[selected]?.zoneName
                         ? selected
                         : -1,
                   )
@@ -1052,15 +1052,6 @@ function Draft({
               >
                 <LocateFixed size={17} />
                 {t("Перейти", "Go to")}
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  pick(ZONE);
-                  set({ ...current, selected: -1 });
-                }}
-              >
-                {t("+ Зона ГЦЛ", "+ GCL zone")}
               </button>
             </>
           ) : (
@@ -1227,7 +1218,7 @@ function Draft({
           ) : (
             <span className="toolHint">{hints[tool]}</span>
           )}
-          {gcl && points[selected]?.tool === ZONE && (
+          {gcl && points[selected]?.zoneName && (
             <label className="zoneName">
               {t("Название зоны", "Zone name")}
               <input
