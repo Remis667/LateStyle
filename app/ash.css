@@ -2235,145 +2235,339 @@ dialog {
   position: static;
   margin: 16px auto;
 }
-.worldEditor .draft {
+.site main.wrap.innerPage:has(.worldEditor) {
+  max-width: 1600px;
+}
+.draft.mapStudio {
   display: grid;
-  min-width: 0;
+  grid-template-columns: 58px minmax(0, 1fr) 222px;
+  grid-template-areas: "nav nav nav" "tools stage settings";
   gap: 14px;
+  align-items: start;
 }
-.worldEditor .draft > * {
+.mapStudio > * {
+  min-width: 0;
   grid-column: 1/-1;
+}
+.mapStudio .worldNav {
+  grid-area: nav;
+  margin: 0;
+}
+.mapStudio .draftLayout {
+  grid-area: stage;
+  display: block;
+  margin: 0;
+}
+.mapStudio .mapViewport {
+  margin: 0;
+}
+.worldEditor .mapStudio .canvas.widescreen {
+  aspect-ratio: 1.35;
+}
+.draft.mapStudio .tools,
+.studioSettings .mapZoom,
+.studioSettings .layers,
+.panelSwitch {
+  background: #1e1e1ef5;
+  border: 1px solid #ffffff17;
+  border-radius: 15px;
+  box-shadow: 0 6px 22px #0002;
+}
+.draft.mapStudio .tools {
+  grid-area: tools;
+  margin: 0;
+  padding: 6px;
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 4px;
+}
+.draft.mapStudio .tools > button,
+.draft.mapStudio .tools .historyButtons button,
+.panelSwitch button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+  border-radius: 10px;
+}
+.mapStudio .tools > button span {
+  display: none;
+}
+.draft.mapStudio .historyButtons {
+  margin: 2px 0 0;
+  padding: 6px 0 0;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid #ffffff20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mapStudio .tools > button svg {
+  width: 20px;
+  height: 20px;
+}
+.studioSettings {
+  grid-area: settings;
+  display: grid;
+  gap: 12px;
   min-width: 0;
 }
-.worldEditor .draft .draftLayout {
-  display: contents;
-}
-.worldEditor .draftLayout > div:first-child {
-  min-width: 0;
-}
-.worldEditor .worldNav {
+.studioSettings .mapZoom {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
-}
-.worldEditor .draft .tools {
-  margin: 0;
-}
-.worldEditor .mapZoom {
-  margin: 0;
+  gap: 14px;
   min-height: 0;
 }
-.worldEditor .mapViewport {
-  margin-inline: 0;
+.studioSettings .toolName {
+  font-size: 16px;
+  letter-spacing: -0.03em;
 }
-.worldEditor .draftLayout .layers {
+.studioSettings .toolHint {
+  line-height: 1.5;
+  max-width: none;
+}
+.studioSettings .mapZoom .guideToggle {
+  margin: 0;
+  width: 100%;
+  padding: 0 6px;
+}
+.studioSettings .layers {
+  padding: 14px;
+  min-width: 0;
   margin: 0;
 }
-@media (min-width: 901px) {
-  .site main.wrap.innerPage:has(.worldEditor) {
-    max-width: calc(clamp(480px, 68svh, 850px) + 500px);
-  }
-  .site main.wrap.innerPage:has(.worldEditor .mapExpanded) {
-    max-width: calc(clamp(580px, 88svh, 1080px) + 500px);
-  }
-  .worldEditor .draft {
-    grid-template-columns: 166px minmax(0, 1fr) clamp(220px, 22vw, 265px);
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-  }
-  .worldEditor .draft .tools {
-    grid-area: 2/1/4/2;
-    display: flex;
-    flex-flow: column nowrap;
-    align-items: stretch;
-    gap: 4px;
-    padding: 9px;
-  }
-  .worldEditor .tools > button {
-    justify-content: flex-start;
-    padding-inline: 12px;
-  }
-  .worldEditor .draft .tools .historyButtons {
-    margin: 6px 0 0;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
-    justify-content: space-between;
-  }
-  .worldEditor .draftLayout > div:first-child {
-    grid-area: 2/2/4/3;
-  }
-  .worldEditor .draft .mapZoom {
-    grid-area: 2/3/3/4;
-    display: grid;
-    gap: 12px;
+.studioSettings .layers h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.studioSettings .layers p {
+  font-size: 13px;
+  color: var(--sub);
+}
+.studioSettings .brush {
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 16px;
+}
+.studioSettings .swatches {
+  display: flex;
+  justify-content: space-between;
+  padding: 0;
+  background: none;
+}
+.studioSettings .swatches button {
+  width: 24px;
+  height: 30px;
+  padding: 0;
+}
+.studioSettings .swatches i {
+  width: 16px;
+}
+.brush .brushSizes {
+  display: grid;
+  grid-template-columns: 1fr 54px;
+  gap: 7px;
+  align-items: center;
+  text-align: left;
+  background: none;
+  padding: 0;
+  min-width: 145px;
+}
+.brushSizes input[type="number"] {
+  margin: 0;
+  width: 54px;
+  height: 30px;
+}
+.brushSizes input[type="range"] {
+  grid-column: 1/-1;
+  grid-row: 2;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  accent-color: white;
+  height: 24px;
+  cursor: pointer;
+}
+@media (max-width: 960px) {
+  .draft.mapStudio {
     grid-template-columns: 100%;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    grid-template-areas: "nav" "stage" "tools" "settings";
+    gap: 9px;
   }
-  .worldEditor .mapZoom .guideToggle {
-    margin: 0;
-  }
-  .worldEditor .draftLayout .layers {
-    grid-area: 3/3/4/4;
-  }
-  .worldEditor .brush :is(.swatches, .brushSizes) {
-    flex-wrap: wrap;
-    gap: 3px;
-  }
-  .worldEditor .brush {
-    min-width: 0;
-  }
-  .worldEditor .draft .toolHint {
-    line-height: 1.55;
-  }
-}
-@media (max-width: 900px) {
-  .worldEditor .draft {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .worldEditor .worldNav {
-    grid-row: 1;
-  }
-  .worldEditor .draftLayout > div:first-child {
-    grid-row: 2;
-  }
-  .worldEditor .draft .tools {
-    grid-row: 3;
+  .draft.mapStudio:not(.studioFull) .tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    padding: 5px;
-  }
-  .worldEditor .draft .mapZoom {
-    grid-row: 4;
-  }
-  .worldEditor .draft .tools .historyButtons {
-    grid-column: 1/-1;
-  }
-  .worldEditor .draft .tools > button {
-    height: 48px;
-    flex-direction: column;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
-    padding: 0;
   }
-  .worldEditor .draft .tools > button span {
-    font-size: 11px;
+  .draft.mapStudio:not(.studioFull) .tools > button {
+    width: 100%;
   }
-  .worldEditor .draftLayout:not(.mapExpanded) .mapViewport {
-    max-width: min(100%, 65svh);
-    margin: auto;
+  .draft.mapStudio:not(.studioFull) .historyButtons {
+    grid-column: 1/-1;
+    flex-direction: row;
+    justify-content: space-evenly;
+    padding: 2px 0 0;
   }
-  .worldEditor .draftLayout .hint {
-    margin-bottom: 0;
+  .mapStudio .draftLayout .hint {
+    display: none;
   }
-  .worldEditor .draft .areaSelect {
-    width: min(100%, 235px);
+  .worldEditor .mapStudio .canvas.widescreen {
+    aspect-ratio: 1;
+  }
+  .draft.mapStudio:not(.studioFull) .studioSettings {
+    grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   }
 }
-@media (max-width: 530px) {
-  .worldEditor .draft .areaSelect {
+@media (max-width: 540px) {
+  .worldNav .areaSelect {
     width: 100%;
   }
-  .worldEditor .worldNav .mapSideRates {
+  .worldNav .mapSideRates {
     width: 100%;
-    margin: 0;
+  }
+}
+html:has(.studioFull) {
+  overflow: hidden;
+}
+.draft.mapStudio.studioFull {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  width: 100%;
+  height: 100dvh;
+  background: #0c2934;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  isolation: isolate;
+  animation: none;
+}
+.mapStudio.studioFull .draftLayout,
+.studioFull .draftLayout > div:first-child,
+.studioFull .mapViewport,
+.studioFull .forgeCanvas,
+.studioFull .canvas.widescreen {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+}
+.studioFull :is(.hint, .saveRow, .instructions, .mapSideRates) {
+  display: none;
+}
+.studioFull .mapExpand {
+  z-index: 5;
+}
+.studioFull .worldNav,
+.studioFull .panelSwitch,
+.studioFull .tools,
+.studioFull .studioSettings {
+  position: absolute;
+  z-index: 4;
+}
+.studioFull .worldNav {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-wrap: nowrap;
+}
+.studioFull .worldNav .areaSelect {
+  width: min(35vw, 230px);
+}
+.studioFull .panelSwitch {
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+.panelSwitch button {
+  color: #eee;
+  background: transparent;
+}
+.panelSwitch button[aria-pressed="true"] {
+  background: #393939;
+}
+.draft.studioFull .tools,
+.studioFull .studioSettings {
+  top: 72px;
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.draft.studioFull .tools {
+  left: 12px;
+  width: 58px;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.studioFull .studioSettings {
+  right: 12px;
+  width: 228px;
+  max-height: calc(100dvh - 185px);
+}
+.studioFull[data-left="false"] .tools {
+  transform: translateX(-135%);
+  visibility: hidden;
+}
+.studioFull[data-right="false"] .studioSettings {
+  transform: translateX(115%);
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studioFull .tools,
+  .studioFull .studioSettings {
+    transition:
+      transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0.32s;
+  }
+  @keyframes openStudioRail {
+    from {
+      translate: var(--rail-start) 0;
+      opacity: 0;
+    }
+    to {
+      translate: 0 0;
+      opacity: 1;
+    }
+  }
+  .studioFull .tools {
+    --rail-start: -135%;
+  }
+  .studioFull .studioSettings {
+    --rail-start: 115%;
+  }
+  .studioFull .tools,
+  .studioFull .studioSettings {
+    animation: openStudioRail 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@media (max-width: 800px) {
+  .studioFull .worldNav .btn {
+    display: none;
+  }
+  .studioFull .worldNav {
+    left: 110px;
+    right: 108px;
+    transform: none;
+  }
+  .studioFull .worldNav .areaSelect {
+    width: 100%;
+  }
+  .studioFull .worldNav > .picker {
+    display: none;
+  }
+  .studioFull .worldNav .picker button {
+    padding-inline: 6px;
+    font-size: 11px;
+    gap: 3px;
   }
 }

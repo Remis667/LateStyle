@@ -12,6 +12,8 @@ import {
 import Picker from "./picker";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import {
+  PanelLeft,
+  SlidersHorizontal,
   Eraser,
   ArrowUpRight,
   LocateFixed,
@@ -434,6 +436,47 @@ function Draft({
     world ? "world-callouts" : "show-callouts",
     true,
   );
+  const board = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const [left, setLeft] = useState(true);
+  const [right, setRight] = useState(true);
+  async function toggleFull() {
+    if (full) {
+      if (document.fullscreenElement === board.current)
+        await document.exitFullscreen();
+      setFull(false);
+      return;
+    }
+    setLeft(true);
+    setRight(innerWidth > 720);
+    setFull(true);
+    try {
+      await board.current?.requestFullscreen?.();
+    } catch {
+      /* CSS fallback for embedded browsers */
+    }
+  }
+  useEffect(() => {
+    if (!full) return;
+    function sync() {
+      if (!document.fullscreenElement) setFull(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key === "Escape" &&
+        !document.fullscreenElement &&
+        !document.querySelector("dialog[open]") &&
+        !e.defaultPrevented
+      )
+        setFull(false);
+    }
+    document.addEventListener("fullscreenchange", sync);
+    window.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [full]);
   const [expanded, setExpanded] = useState(!world);
   const [initial, load] = useState(() => readDraft(storageKey));
   const recovery = recoveries.get(storageKey);
@@ -862,7 +905,40 @@ function Draft({
       Math.abs(p.x - logo.x) < logo.size && Math.abs(p.y - logo.y) < logoHeight,
   );
   return (
-    <div className="draft">
+    <div
+      ref={board}
+      className={
+        "draft" +
+        (forgeSource ? " mapStudio" : "") +
+        (full ? " studioFull" : "")
+      }
+      data-left={left}
+      data-right={right}
+    >
+      {full && (
+        <div className="panelSwitch">
+          <button
+            aria-pressed={left}
+            aria-label={t("Инструменты", "Tools")}
+            onClick={() => {
+              setLeft(!left);
+              if (!left && innerWidth <= 720) setRight(false);
+            }}
+          >
+            <PanelLeft size={19} />
+          </button>
+          <button
+            aria-pressed={right}
+            aria-label={t("Настройки", "Settings")}
+            onClick={() => {
+              setRight(!right);
+              if (!right && innerWidth <= 720) setLeft(false);
+            }}
+          >
+            <SlidersHorizontal size={19} />
+          </button>
+        </div>
+      )}
       {worldPhase && (
         <div className="worldNav">
           <div className="areaSelect">
@@ -912,11 +988,16 @@ function Draft({
           return (
             <button
               key={i}
-              title={hints[i]}
+              aria-label={actions[i]}
+              title={actions[i] + " · " + hints[i]}
               aria-pressed={tool === i}
               className={tool === i ? "btn" : "plain"}
               onClick={() => {
                 pick(i);
+                if (full && innerWidth <= 720) {
+                  setLeft(false);
+                  setRight(i !== MOUSE && i !== ERASER);
+                }
                 set({ ...current, selected: -1 });
               }}
             >
@@ -973,48 +1054,104 @@ function Draft({
           ))}
         </div>
       </div>
-      <div className="mapZoom">
-        {flying && locations[area] && (
-          <Suspense
-            fallback={
-              <button className="plain" onClick={() => setFlying(false)}>
-                {t("Загрузка 3D · Отменить", "Loading 3D · Cancel")}
-              </button>
-            }
-          >
-            <Flight
-              name={maps[area]}
-              world={world}
-              points={points}
-              close={() => setFlying(false)}
+      {flying && locations[area] && (
+        <Suspense
+          fallback={
+            <button className="plain" onClick={() => setFlying(false)}>
+              {t("Загрузка 3D · Отменить", "Loading 3D · Cancel")}
+            </button>
+          }
+        >
+          <Flight
+            name={maps[area]}
+            world={world}
+            points={points}
+            close={() => setFlying(false)}
+          />
+        </Suspense>
+      )}
+      <div className={forgeSource ? "studioSettings" : "legacySettings"}>
+        <div className="mapZoom">
+          {forgeSource && (
+            <strong className="toolName">{actions[brush]}</strong>
+          )}
+          {tool === 1 && (
+            <button
+              type="button"
+              className="more"
+              disabled={!activeRoute}
+              onClick={() => setRouteId(undefined)}
+            >
+              {t("Завершить маршрут (Esc)", "Finish route (Esc)")}
+            </button>
+          )}
+          {adjustable || brush === 1 ? (
+            <Brush
+              key={brush}
+              tool={brush}
+              size={size}
+              color={ink}
+              change={configure}
             />
-          </Suspense>
-        )}
-        {tool === 1 && (
-          <button
-            type="button"
-            className="more"
-            disabled={!activeRoute}
-            onClick={() => setRouteId(undefined)}
-          >
-            {t("Завершить маршрут (Esc)", "Finish route (Esc)")}
-          </button>
-        )}
-        {adjustable || brush === 1 ? (
-          <Brush tool={brush} size={size} color={ink} change={configure} />
-        ) : (
-          <span className="toolHint">{hints[tool]}</span>
-        )}
-        {forgeSource && (world || guides[maps[map]]) && (
-          <button
-            type="button"
-            className="guideToggle"
-            aria-pressed={showGuide}
-            onClick={() => setShowGuide(!showGuide)}
-          >
-            {t("Названия позиций", "Callouts")}
-          </button>
-        )}
+          ) : (
+            <span className="toolHint">{hints[tool]}</span>
+          )}
+          {forgeSource && (world || guides[maps[map]]) && (
+            <button
+              type="button"
+              className="guideToggle"
+              aria-pressed={showGuide}
+              onClick={() => setShowGuide(!showGuide)}
+            >
+              {t("Названия позиций", "Callouts")}
+            </button>
+          )}
+        </div>
+        <div className="layers">
+          <h3>
+            {t("Элементы", "Items")} · {points.length}
+          </h3>
+          {!points.length && (
+            <p>
+              {t(
+                "Добавьте первую метку на карту.",
+                "Place the first marker on the map.",
+              )}
+            </p>
+          )}
+          <div>
+            {groups.map((label, k) => {
+              const ids = points.flatMap((p, i) => (p.tool === k ? [i] : []));
+              if (!ids.length) return null;
+              const Icon = icons[k];
+              return (
+                <button
+                  key={k}
+                  className="plain"
+                  title={t("Выбрать следующий элемент", "Select next item")}
+                  aria-pressed={ids.includes(selected)}
+                  onClick={() => {
+                    const i = ids[(ids.indexOf(selected) + 1) % ids.length];
+                    pick(MOUSE);
+                    set({ ...current, selected: i });
+                    if (forgeSource) view.center(points[i]);
+                    canvas.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <Icon />
+                  {label}
+                  <b>{ids.length}</b>
+                </button>
+              );
+            })}
+          </div>
+          {points.length > 0 && (
+            <button className="more" onClick={() => ask("clear")}>
+              <Trash2 />
+              {t("Очистить этап", "Clear phase")}
+            </button>
+          )}
+        </div>
       </div>
       <div className={expanded ? "draftLayout mapExpanded" : "draftLayout"}>
         <div>
@@ -1022,15 +1159,23 @@ function Draft({
             <button
               className="plain mapExpand"
               type="button"
-              aria-pressed={expanded}
+              aria-pressed={forgeSource ? full : expanded}
               aria-label={
-                expanded
-                  ? t("Уменьшить карту", "Reduce map")
-                  : t("Увеличить карту", "Enlarge map")
+                forgeSource
+                  ? full
+                    ? t("Выйти из полноэкранного режима", "Exit fullscreen")
+                    : t("На весь экран", "Fullscreen")
+                  : expanded
+                    ? t("Уменьшить карту", "Reduce map")
+                    : t("Увеличить карту", "Enlarge map")
               }
-              onClick={() => setExpanded(!expanded)}
+              onClick={forgeSource ? toggleFull : () => setExpanded(!expanded)}
             >
-              {expanded ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+              {(forgeSource ? full : expanded) ? (
+                <Minimize2 size={19} />
+              ) : (
+                <Maximize2 size={19} />
+              )}
             </button>
             {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" &&
               locations[area] && (
@@ -1354,51 +1499,6 @@ function Draft({
             {adjustable &&
               t(" · Ctrl + колесо — размер", " · Ctrl + scroll to resize")}
           </p>
-        </div>
-        <div className="layers">
-          <h3>
-            {t("Элементы", "Items")} · {points.length}
-          </h3>
-          {!points.length && (
-            <p>
-              {t(
-                "Добавьте первую метку на карту.",
-                "Place the first marker on the map.",
-              )}
-            </p>
-          )}
-          <div>
-            {groups.map((label, k) => {
-              const ids = points.flatMap((p, i) => (p.tool === k ? [i] : []));
-              if (!ids.length) return null;
-              const Icon = icons[k];
-              return (
-                <button
-                  key={k}
-                  className="plain"
-                  title={t("Выбрать следующий элемент", "Select next item")}
-                  aria-pressed={ids.includes(selected)}
-                  onClick={() => {
-                    const i = ids[(ids.indexOf(selected) + 1) % ids.length];
-                    pick(MOUSE);
-                    set({ ...current, selected: i });
-                    if (forgeSource) view.center(points[i]);
-                    canvas.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  <Icon />
-                  {label}
-                  <b>{ids.length}</b>
-                </button>
-              );
-            })}
-          </div>
-          {points.length > 0 && (
-            <button className="more" onClick={() => ask("clear")}>
-              <Trash2 />
-              {t("Очистить этап", "Clear phase")}
-            </button>
-          )}
         </div>
       </div>
       <div className="saveRow">

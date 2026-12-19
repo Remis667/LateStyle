@@ -80,7 +80,22 @@ export function useForge(
   handleWheel: (event: WheelEvent) => boolean,
 ) {
   const world = name === "world";
-  const vertical = world ? 16 / 9 : 1;
+  const [aspect, setAspect] = useState(world ? 1 : 16 / 9);
+  useLayoutEffect(() => {
+    const node = canvas.current;
+    if (!node || !name) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setAspect(width / height);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [name, canvas]);
+  const vertical = 16 / 9 / aspect;
+  // Fit the island at overview zoom and retain native detail near each area.
+  const scaleAt = (zoom: number) =>
+    2 ** zoom *
+    (world ? 1 + (Math.min(1, 1 / aspect) - 1) * ease(-zoom / 4) : 1);
   const initial = world ? overview : { ...home, zoom: branding(name).zoom };
   const flight = useRef(0);
   function stop() {
@@ -97,7 +112,7 @@ export function useForge(
   } | null>(null);
   const [, cx, cy, , , base] = spawns[name] ?? [0, 1800, 2300, 0, 0, 6];
   const factor = 2 ** (base - 3);
-  const scale = 2 ** camera.zoom;
+  const scale = scaleAt(camera.zoom);
   function setCamera(next: Camera | ((prev: Camera) => Camera)) {
     stop();
     moveCamera(next);
@@ -106,7 +121,7 @@ export function useForge(
     updateCamera((prev) => {
       const cam = typeof next === "function" ? next(prev) : next;
       const zoom = name ? Math.max(worldZoom + 6 - base, cam.zoom) : cam.zoom;
-      const radius = 500 / 2 ** zoom;
+      const radius = 500 / scaleAt(zoom);
       function bound(
         value: number,
         center: number,
@@ -211,8 +226,14 @@ export function useForge(
     );
     return {
       zoom,
-      x: cam.x + (from.x - 500) / 2 ** cam.zoom - (to.x - 500) / 2 ** zoom,
-      y: cam.y + (from.y - 500) / 2 ** cam.zoom - (to.y - 500) / 2 ** zoom,
+      x:
+        cam.x +
+        (from.x - 500) / scaleAt(cam.zoom) -
+        (to.x - 500) / scaleAt(zoom),
+      y:
+        cam.y +
+        (from.y - 500) / scaleAt(cam.zoom) -
+        (to.y - 500) / scaleAt(zoom),
     };
   }
   function zoomBy(amount: number, anchor: XY = home) {
@@ -280,6 +301,7 @@ export function useForge(
     offsetX,
     offsetY,
     height,
+    aspect,
     jump: (name: string) => {
       const target = sites.find((s) => s.name === name);
       if (target) {
@@ -445,7 +467,7 @@ export function WorldLinks({
   jump: (name: string) => void;
 }) {
   if (view.zoom > 4) return null;
-  const height = width;
+  const height = width / view.aspect;
   const anchors = sites
     .map((s) => ({
       name: s.name,

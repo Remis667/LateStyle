@@ -15,12 +15,6 @@ export type Point = {
   path?: [number, number][];
 };
 export const defaults = [36, 24, 170, 5];
-const presets = [
-  [20, 28, 36, 48, 50],
-  [],
-  [60, 100, 170, 240, 340],
-  [2, 4, 6, 10, 16],
-];
 const colors = [
   "#ff4549",
   "#10e6a1",
@@ -89,20 +83,15 @@ export function Brush({
       </div>
       {tool !== 1 && (
         <div className="brushSizes" role="group" aria-label={label}>
-          {presets[tool].map((n, i) => (
-            <button
-              key={n}
-              aria-label={label + " " + n}
-              aria-pressed={n === size}
-              onClick={() => change(n, color)}
-            >
-              {tool === PEN ? (
-                <i style={{ background: color, width: i * 3 + 4 }} />
-              ) : (
-                n
-              )}
-            </button>
-          ))}
+          <span>{label}</span>
+          <input
+            type="range"
+            min={limitSize(tool, 0)}
+            max={limitSize(tool, 999)}
+            value={size}
+            aria-label={label}
+            onChange={(e) => change(e.target.valueAsNumber, color)}
+          />
           <label>
             <input
               type="number"
