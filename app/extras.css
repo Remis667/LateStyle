@@ -407,3 +407,236 @@ dialog.mediaDrawer {
     animation: none;
   }
 }
+
+/* Media subscription form */
+.mediaDrawer form.mediaPlan {
+  gap: 23px;
+  padding: 32px;
+  flex: 1;
+  background: radial-gradient(ellipse at 42% 0%, #ffffff08, transparent 48%);
+}
+.mediaPlan h2 {
+  font-size: clamp(22px, 3vw, 29px);
+  letter-spacing: -0.045em;
+  font-weight: 750;
+  margin: 0 0 1px;
+}
+.mediaPlan .sourceChoice {
+  gap: 12px;
+}
+.mediaPlan .sourceChoice button,
+.mediaPlan fieldset label {
+  display: grid;
+  align-content: start;
+  text-align: left;
+  border-radius: 15px;
+  border: 1px solid #ffffff20;
+  background: #1d1d1d;
+  color: #eee;
+  padding: 16px;
+  gap: 6px;
+  min-width: 0;
+  transition:
+    background 0.24s,
+    border-color 0.24s,
+    box-shadow 0.24s,
+    transform 0.24s;
+}
+.mediaPlan .sourceChoice button:hover,
+.mediaPlan fieldset label:hover {
+  background: #282828;
+  border-color: #ffffff55;
+}
+.mediaPlan .sourceChoice [aria-pressed="true"],
+.mediaPlan fieldset label:has(:checked) {
+  border-color: #e4e4e4;
+  color: #fff;
+  background: #2b2b2b;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.sourceChoiceHead,
+.mediaTermHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #aaa;
+  margin-bottom: 5px;
+}
+.sourceChoiceIcon {
+  width: 43px;
+  height: 43px;
+  border-radius: 10px;
+  background: #ffffff0d;
+  display: grid;
+  place-items: center;
+  color: #eee;
+}
+.sourceChoice [aria-pressed="true"] .sourceChoiceHead {
+  color: white;
+}
+.sourceChoice [aria-pressed="true"] .sourceChoiceIcon {
+  background: #ededed;
+  color: #111;
+}
+.sourceChoice strong {
+  font-size: 17px;
+}
+.mediaPlan .sourceChoice small,
+.mediaPlan fieldset small {
+  margin: 0;
+  width: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: #aaa;
+  opacity: 1;
+}
+.mediaFields {
+  display: grid;
+  gap: 17px;
+}
+.mediaFields > label {
+  outline: none;
+  gap: 8px;
+  color: #ddd;
+}
+.mediaPlan .mediaUrl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid #ffffff22;
+  border-radius: 12px;
+  background: #1c1c1c;
+  color: #a0a0a0;
+  min-width: 0;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.mediaPlan .mediaUrl:focus-within {
+  border-color: #aaa;
+  background: #242424;
+}
+.mediaPlan .mediaUrl svg {
+  flex: 0 0 auto;
+}
+.mediaPlan .mediaUrl input[type="url"] {
+  padding: 15px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  min-width: 0;
+  box-shadow: none;
+}
+.mediaPlan fieldset {
+  border-top: 1px solid #ffffff16;
+  padding-top: 14px;
+  gap: 10px;
+}
+.mediaPlan fieldset legend {
+  margin: 0;
+  padding-right: 12px;
+  font-weight: 650;
+}
+.mediaPlan fieldset label {
+  position: relative;
+  padding: 14px;
+}
+.mediaPlan fieldset label strong {
+  font-size: 15px;
+}
+.mediaTermDot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #717171;
+  border-radius: 50%;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.mediaPlan label:has(:checked) .mediaTermDot {
+  background: #eee;
+  border-color: #eee;
+  box-shadow: 0 0 0 3px #ffffff15;
+}
+.mediaAuto {
+  background: #1a1a1a;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mediaAuto > svg {
+  color: #bcbcbc;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.mediaAuto strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.mediaAuto p {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #aaa;
+}
+.mediaPlan .mediaPlanNote {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #aaa;
+  font-weight: 400;
+  margin-top: -12px;
+}
+.mediaPlan .mediaConnect {
+  min-height: 52px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 18px;
+  flex-shrink: 0;
+  transition:
+    background 0.22s,
+    transform 0.22s;
+}
+.mediaPlan .mediaConnect:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+@media (max-width: 550px) {
+  .mediaDrawer form.mediaPlan {
+    padding: 20px;
+    gap: 18px;
+  }
+  .mediaPlan .sourceChoice button {
+    padding: 13px;
+  }
+  .mediaPlan fieldset label {
+    padding: 11px;
+  }
+  .mediaPlan .mediaPlanNote {
+    margin-top: -6px;
+  }
+}
+@media (max-width: 360px) {
+  .mediaDrawer form.mediaPlan {
+    padding: 14px;
+    gap: 15px;
+  }
+  .mediaPlan fieldset {
+    gap: 6px;
+  }
+  .mediaPlan fieldset label {
+    padding: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mediaPlan *,
+  .mediaPlan *::before,
+  .mediaPlan *::after {
+    transition: none !important;
+  }
+}

@@ -8,6 +8,14 @@ import {
   X,
   ArrowUpRight,
   Trash2,
+  Play,
+  Radio,
+  CircleCheck,
+  Circle,
+  CalendarDays,
+  Link2,
+  RefreshCw,
+  ArrowRight,
 } from "lucide-react";
 import { useSite } from "./shell";
 import { useSetting } from "./feedback";
@@ -255,7 +263,17 @@ export default function Media() {
                         warn("");
                       }}
                     >
-                      {i ? "Twitch" : "YouTube"}
+                      <span className="sourceChoiceHead">
+                        <span className="sourceChoiceIcon">
+                          {i ? <Radio size={23} /> : <Play size={23} />}
+                        </span>
+                        {p === platform ? (
+                          <CircleCheck size={18} />
+                        ) : (
+                          <Circle size={18} />
+                        )}
+                      </span>
+                      <strong>{i ? "Twitch" : "YouTube"}</strong>
                       <small>
                         {i
                           ? t("Прямые эфиры", "Live streams")
@@ -264,33 +282,41 @@ export default function Media() {
                     </button>
                   ))}
                 </div>
-                <label>
-                  {t("Ссылка на канал", "Channel URL")}
-                  <input
-                    key={platform}
-                    type="url"
-                    required
-                    name="channel"
-                    placeholder={
-                      platform === "youtube"
-                        ? "https://www.youtube.com/@channel"
-                        : "https://www.twitch.tv/channel"
-                    }
-                  />
-                </label>
-                {platform === "youtube" && (
+                <div className="mediaFields">
                   <label>
-                    {t("Первый ролик", "First video")}
-                    <input
-                      type="url"
-                      required
-                      name="first"
-                      placeholder="https://youtu.be/…"
-                    />
+                    {t("Ссылка на канал", "Channel URL")}
+                    <span className="mediaUrl">
+                      <Link2 size={18} aria-hidden />
+                      <input
+                        key={platform}
+                        type="url"
+                        required
+                        name="channel"
+                        placeholder={
+                          platform === "youtube"
+                            ? "https://www.youtube.com/@channel"
+                            : "https://www.twitch.tv/channel"
+                        }
+                      />
+                    </span>
                   </label>
-                )}
+                  {platform === "youtube" && (
+                    <label>
+                      {t("Первый ролик", "First video")}
+                      <span className="mediaUrl">
+                        <Play size={17} aria-hidden />
+                        <input
+                          type="url"
+                          required
+                          name="first"
+                          placeholder="https://youtu.be/…"
+                        />
+                      </span>
+                    </label>
+                  )}
+                </div>
                 <fieldset>
-                  <legend>{t("Срок подписки", "Subscription period")}</legend>
+                  <legend>{t("Период размещения", "Listing period")}</legend>
                   {["week", "month", "year"].map((value, i) => (
                     <label key={value}>
                       <input
@@ -299,28 +325,51 @@ export default function Media() {
                         value={value}
                         defaultChecked={!i}
                       />
-                      {
-                        [
-                          t("Неделя", "Week"),
-                          t("Месяц", "Month"),
-                          t("Год", "Year"),
-                        ][i]
-                      }
+                      <span className="mediaTermHead">
+                        <CalendarDays size={20} aria-hidden />
+                        <span className="mediaTermDot" aria-hidden />
+                      </span>
+                      <strong>
+                        {
+                          [
+                            t("Неделя", "Week"),
+                            t("Месяц", "Month"),
+                            t("Год", "Year"),
+                          ][i]
+                        }
+                      </strong>
+                      <small>
+                        {
+                          [
+                            t("7 дней", "7 days"),
+                            t("1 месяц", "1 month"),
+                            t("12 месяцев", "12 months"),
+                          ][i]
+                        }
+                      </small>
                     </label>
                   ))}
                 </fieldset>
-                <p>
-                  {platform === "youtube"
-                    ? t(
-                        "В ленту попадут первый ролик и новые открытые видео канала.",
-                        "Show the first video and new public uploads.",
-                      )
-                    : t(
-                        "Эфир появится при запуске и исчезнет после завершения.",
-                        "Streams appear when live and disappear when they end.",
-                      )}
-                </p>
-                <small>
+                <div className="mediaAuto">
+                  <RefreshCw size={19} aria-hidden />
+                  <div>
+                    <strong>
+                      {t("Автоматическое обновление", "Automatic updates")}
+                    </strong>
+                    <p>
+                      {platform === "youtube"
+                        ? t(
+                            "В ленту попадут первый ролик и новые открытые видео канала.",
+                            "Show the first video and new public uploads.",
+                          )
+                        : t(
+                            "Эфир появится при запуске и исчезнет после завершения.",
+                            "Streams appear when live and disappear when they end.",
+                          )}
+                    </p>
+                  </div>
+                </div>
+                <small className="mediaPlanNote">
                   {mode?.shared
                     ? t(
                         "Канал будет виден всем. Без оплаты и автопродления.",
@@ -344,13 +393,16 @@ export default function Media() {
                   disabled={
                     busy || !mode || (platform === "twitch" && !mode.twitch)
                   }
-                  className="btn"
+                  className="btn mediaConnect"
                 >
-                  {busy
-                    ? t("Проверяем…", "Checking…")
-                    : mode?.shared
-                      ? t("Подключить для всех", "Publish to feed")
-                      : t("Подключить для себя", "Subscribe locally")}
+                  <span>
+                    {busy
+                      ? t("Проверяем…", "Checking…")
+                      : mode?.shared
+                        ? t("Подключить для всех", "Publish to feed")
+                        : t("Подключить для себя", "Subscribe locally")}
+                  </span>
+                  <ArrowRight size={19} aria-hidden />
                 </button>
               </form>
             ) : (
