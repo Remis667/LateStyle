@@ -1,0 +1,17 @@
+begin;
+create schema if not exists vzp;
+set local search_path=vzp,pg_catalog;
+create table if not exists runs(id bigint generated always as identity primary key, started timestamptz default now(), finished timestamptz, manifest jsonb, report jsonb,error text);
+create table if not exists servers(srv int primary key,info jsonb not null);
+create table if not exists players(srv int references servers,pid bigint,name text not null,profile jsonb,summary jsonb,primary key(srv,pid));
+create table if not exists aliases(srv int,pid bigint,name text,seen date,primary key(srv,pid,name,seen),foreign key(srv,pid) references players);
+create table if not exists families(srv int references servers,name text,profile jsonb,primary key(srv,name));
+create table if not exists memberships(srv int,pid bigint,family text,since date,until_day date,games int,primary key(srv,pid,family,since),foreign key(srv,pid) references players,foreign key(srv,family) references families);
+create table if not exists maps(srv int references servers,code text,profile jsonb,primary key(srv,code));
+create table if not exists matches(srv int,mid uuid,played timestamptz not null,code text not null,flag text,eligible boolean not null,detail jsonb not null,summary jsonb not null,primary key(srv,mid),foreign key(srv,code) references maps);
+create table if not exists revisions(run bigint references runs,srv int,mid uuid,previous jsonb,primary key(run,srv,mid));
+create table if not exists participants(srv int,mid uuid,side text,slot int,family text not null,nick text not null,damage integer not null,kills integer not null,pid bigint,method text not null,candidates bigint[],primary key(srv,mid,side,slot),foreign key(srv,mid) references matches,foreign key(srv,pid) references players,foreign key(srv,family) references families);
+create index if not exists participant_history on participants(srv,pid,mid);
+create or replace view pending_review as select * from participants where pid is null;
+create table if not exists rating_history(srv int,pid bigint,mid uuid,version text,before_score numeric,after_score numeric,primary key(srv,pid,mid,version),foreign key(srv,pid) references players, foreign key(srv,mid) references matches);
+commit;
