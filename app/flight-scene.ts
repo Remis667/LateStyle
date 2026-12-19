@@ -1,3 +1,4 @@
+import { island, reliefHeight } from "./island";
 import { districts } from "./gcl";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -16,25 +17,31 @@ export function createFlight(
   ready: () => void,
   error: () => void,
   inspect: (probe?: Probe) => void,
+  gcl = false,
 ) {
+  const entire = name === "world";
   const district = districts.find((d) => d.name === name);
   // Fit each district in the central 60% of the flight surface.
-  const [id, , , east, north, base] = district
-    ? [
-        -1,
-        0,
-        0,
-        district.east,
-        district.north,
-        3 + Math.log2(560 / Math.max(district.w, district.h)),
-      ]
-    : spawns[name];
-  const site = district
-    ? { ...district, ratio: 2 ** (6 - base) }
-    : sites.find((s) => s.name === name)!;
+  const [id, , , east, north, base] = entire
+    ? [-1, 0, 0, island.east, island.north, 3]
+    : district
+      ? [
+          -1,
+          0,
+          0,
+          district.east,
+          district.north,
+          3 + Math.log2(560 / Math.max(district.w, district.h)),
+        ]
+      : spawns[name];
+  const site = entire
+    ? { x: 500, y: 500, ratio: 8 }
+    : district
+      ? { ...district, ratio: 2 ** (6 - base) }
+      : sites.find((s) => s.name === name)!;
   const unit = 2.8125 / 2 ** (base - 3);
-  const W = 1664 * unit,
-    H = 976 * unit;
+  const W = (entire ? 3600 : 1664) * unit,
+    H = (entire ? 4600 : 976) * unit;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.18, W * 4);
   const renderer = new T.WebGLRenderer({
@@ -61,10 +68,14 @@ export function createFlight(
   const sky = new T.HemisphereLight(0xf6fbff, 0x9d9790, 1.25);
   const horizon = new T.Color(0xbad6e4);
   scene.background = horizon;
-  scene.fog = new T.Fog(horizon, W * 0.42, W * 1.12);
+  scene.fog = new T.Fog(
+    horizon,
+    W * (entire ? 1.05 : 0.42),
+    W * (entire ? 2.25 : 1.12),
+  );
   scene.add(sky, sun);
   const texture = new T.TextureLoader().load(
-    district ? "/arenas/world.webp" : "/arenas/ref" + id + ".webp",
+    entire || district ? "/arenas/world.webp" : "/arenas/ref" + id + ".webp",
     () => {
       if (!disposed) {
         invalidate();
@@ -85,10 +96,12 @@ export function createFlight(
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const surround = new T.TextureLoader().load(
-    district ? "/arenas/world.webp" : "/arenas/low" + id + ".webp",
-    invalidate,
-  );
+  const surround = entire
+    ? texture
+    : new T.TextureLoader().load(
+        district ? "/arenas/world.webp" : "/arenas/low" + id + ".webp",
+        invalidate,
+      );
   surround.colorSpace = T.SRGBColorSpace;
   if (district) {
     for (const [map, extent] of [
@@ -107,10 +120,15 @@ export function createFlight(
   }
   const out = new T.Mesh(
     new T.PlaneGeometry(W * 4, H * 4),
-    new T.MeshLambertMaterial({ map: surround }),
+    new T.MeshLambertMaterial(entire ? { color: 0x0c2934 } : { map: surround }),
   );
   out.rotation.x = -Math.PI / 2;
   out.position.y = -0.08;
+  // Draw distant water first so it never competes with the island depth buffer.
+  if (entire) {
+    out.renderOrder = -2;
+    out.material.depthWrite = false;
+  }
   scene.add(out);
   const solids: T.BufferGeometry[] = [];
   function addBlock(
@@ -135,6 +153,25 @@ export function createFlight(
     }
   }
   const roofPoints: number[] = [];
+  if (entire) {
+    for (const [index, cx, cy, , , level] of Object.values(spawns)) {
+      const meters = island.unit / 2 ** (level - 3);
+      for (const [x, z, w, d, a, h] of blocks[index] ?? []) {
+        const px = (cx - 1800) * unit + (x / 370 - 0.5) * 1664 * meters;
+        const pz = (cy - 2300) * unit + (z / 217 - 0.5) * 976 * meters;
+        const size = (w / 370) * 1664 * meters;
+        addBlock(
+          d
+            ? new T.BoxGeometry(size, h + 4, (d / 217) * 976 * meters)
+            : new T.CylinderGeometry(size / 2, size / 2, h + 4, 16),
+          px,
+          reliefHeight(px, pz) + h / 2 - 2,
+          pz,
+          a,
+        );
+      }
+    }
+  }
   for (const [x, z, w, d, a, h] of blocks[id] ?? []) {
     const size = (w * W) / 370;
     addBlock(
@@ -229,13 +266,37 @@ export function createFlight(
   let buildings = false;
   let collisions = false;
   const overlay = document.createElement("canvas");
-  overlay.width = 1664;
-  overlay.height = 976;
+  overlay.width = W / unit;
+  overlay.height = H / unit;
   const pen = overlay.getContext("2d")!;
-  pen.translate(832, 488);
+  pen.translate(overlay.width / 2, overlay.height / 2);
   const group = new T.Group();
   scene.add(group);
   const labels: { at: T.Vector3; text: string }[] = [];
+  if (entire) {
+    for (const loc of gcl ? districts : sites) {
+      labels.push({
+        text: loc.name,
+        at: new T.Vector3(
+          ((loc.x - 500) * 1.024 * unit) / 8,
+          22,
+          ((loc.y - 500) * 0.576 * unit) / 8,
+        ),
+      });
+    }
+    if (gcl)
+      for (const d of districts)
+        for (const { color, vertices } of d.sectors) {
+          pen.beginPath();
+          for (const [u, v] of vertices) pen.lineTo(u - 1800, v - 2300);
+          pen.closePath();
+          pen.fillStyle = color + "44";
+          pen.fill();
+          pen.strokeStyle = color;
+          pen.lineWidth = 2;
+          pen.stroke();
+        }
+  }
   if (district) {
     for (const { color, vertices } of district.sectors) {
       pen.beginPath();
@@ -399,10 +460,11 @@ export function createFlight(
   }
   function home() {
     yaw = 0;
-    pitch = district ? -1.04 : -0.72;
+    pitch = entire ? -0.65 : district ? -1.04 : -0.72;
     camera.position.set(
       0,
-      W * (district ? 0.46 : 0.225) + Math.max(0, altitude(0, H * 0.43)),
+      W * (entire ? 0.26 : district ? 0.46 : 0.225) +
+        Math.max(0, altitude(0, H * 0.43)),
       H * 0.43,
     );
     orient();
@@ -410,6 +472,8 @@ export function createFlight(
   }
   function bound() {
     camera.position.x = T.MathUtils.clamp(camera.position.x, -W * 0.5, W * 0.5);
+    if (entire)
+      camera.position.z = T.MathUtils.clamp(camera.position.z, -H / 2, H / 2);
     const level = altitude(camera.position.x, camera.position.z);
     camera.position.y = T.MathUtils.clamp(
       camera.position.y,
@@ -426,12 +490,18 @@ export function createFlight(
     if (!frame && !disposed && !document.hidden)
       frame = requestAnimationFrame(draw);
   }
+  function speed() {
+    if (!entire) return Math.max(10, W * 0.15);
+    const p = camera.position;
+    return T.MathUtils.clamp(60 + (p.y - altitude(p.x, p.z)) * 0.65, 60, 1550);
+  }
   function draw(now: number) {
     frame = 0;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (keys.size) {
       camera.getWorldDirection(forward);
+      if (entire) forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       right.set(Math.cos(yaw), 0, -Math.sin(yaw));
       const axis = (a: string, b: string) =>
         Number(keys.has(a)) - Number(keys.has(b));
@@ -442,7 +512,7 @@ export function createFlight(
       delta.y += axis("KeyE", "KeyQ");
       camera.position.addScaledVector(
         delta.normalize(),
-        Math.max(10, W * 0.15) * dt * (keys.has("ShiftLeft") ? 2.8 : 1),
+        speed() * dt * (keys.has("ShiftLeft") ? 2.8 : 1),
       );
       bound();
       if (delta.lengthSq()) invalidate();
@@ -631,7 +701,7 @@ export function createFlight(
       e.preventDefault();
       camera.position.addScaledVector(
         camera.getWorldDirection(forward),
-        -Math.sign(e.deltaY) * W * 0.035,
+        -Math.sign(e.deltaY) * (entire ? speed() * 0.2 : W * 0.035),
       );
       bound();
       invalidate();
@@ -649,7 +719,12 @@ export function createFlight(
   function updateGround() {
     const sample = terrain ? imported?.height : undefined;
     const datum = imported?.ground ?? 0;
-    altitude = sample ? (x, z) => sample(east + x, north - z) - datum : () => 0;
+    const schematic = entire && !imported;
+    altitude = sample
+      ? (x, z) => sample(east + x, north - z) - datum
+      : schematic
+        ? reliefHeight
+        : () => 0;
     const relief = (
       plane: typeof floor | typeof marks,
       w: number,
@@ -661,21 +736,21 @@ export function createFlight(
       plane.geometry = new T.PlaneGeometry(
         w,
         h,
-        sample ? cols : 1,
-        sample ? rows : 1,
+        sample || schematic ? cols : 1,
+        sample || schematic ? rows : 1,
       );
-      if (!sample) return;
+      if (!sample && !schematic) return;
       const p = plane.geometry.attributes.position;
       for (let i = 0; i < p.count; i++)
         p.setZ(i, altitude(p.getX(i), -p.getY(i)));
       plane.geometry.computeVertexNormals();
     };
-    relief(floor, W, H, 208, 122);
-    relief(marks, W, H, 208, 122);
-    relief(out, W * 4, H * 4, 160, 96);
+    relief(floor, W, H, entire ? 240 : 208, entire ? 306 : 122);
+    relief(marks, W, H, entire ? 240 : 208, entire ? 306 : 122);
+    if (!entire) relief(out, W * 4, H * 4, 160, 96);
     // Cut the centre from the lower resolution surround to prevent it
     // from clipping through the surface on steep slopes.
-    if (sample) {
+    if (sample && !entire) {
       const keep: number[] = [];
       const idx = out.geometry.index!;
       for (let i = 0; i < idx.count; i += 3) {
@@ -691,6 +766,7 @@ export function createFlight(
       label.at.y = originalLabels[i] + altitude(label.at.x, label.at.z);
     bound();
   }
+  if (entire) updateGround();
   function refresh() {
     if (imported) {
       imported.root.visible = buildings;
@@ -795,7 +871,7 @@ export function createFlight(
       });
       walls.dispose();
       texture.dispose();
-      surround.dispose();
+      if (!entire) surround.dispose();
       ink.dispose();
       sun.shadow.dispose();
       renderer.dispose();

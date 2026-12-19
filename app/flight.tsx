@@ -1,3 +1,4 @@
+import { island } from "./island";
 import { districts } from "./gcl";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -30,11 +31,21 @@ type Props = {
   name: string;
   points: Point[];
   world: boolean;
+  gcl?: boolean;
   close: () => void;
 };
-export default function Flight({ name, world, points, close }: Props) {
+export default function Flight({
+  name,
+  world,
+  points,
+  close,
+  gcl = false,
+}: Props) {
   const district = districts.find((d) => d.name === name);
   const { t } = useSite();
+  const entire = name === "world";
+  const title = entire ? t("Вся карта GTA", "Full GTA map") : name;
+  const origin = entire ? island : district;
   const dialog = useRef<HTMLDialogElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof createFlight> | null>(null);
@@ -116,6 +127,7 @@ export default function Flight({ name, world, points, close }: Props) {
         () => status("ready"),
         fail,
         inspect,
+        gcl,
       );
       const cached = library.get(name);
       if (cached) void selectFiles(cached, true);
@@ -131,12 +143,12 @@ export default function Flight({ name, world, points, close }: Props) {
       delete document.body.dataset.flight;
       node.close();
     };
-  }, [name, world, points]);
+  }, [name, world, points, gcl]);
   return (
     <dialog
       ref={dialog}
       className="lateFlight"
-      aria-label={name + " 3D"}
+      aria-label={title + " 3D"}
       onCancel={(e) => {
         e.preventDefault();
         if (panel) expand(false);
@@ -155,20 +167,25 @@ export default function Flight({ name, world, points, close }: Props) {
           2D
         </button>
         <div className="flightTitle">
-          <b>{name}</b>
+          <b>{title}</b>
           <small>
             Late 3D ·{" "}
             {asset
               ? t("Локальная сцена", "Local scene")
-              : district
+              : entire
                 ? t(
-                    "Схема секторов · без зданий",
-                    "Sector model · no buildings",
+                    "Свободный полёт · примерный рельеф",
+                    "Free flight · approximate relief",
                   )
-                : t(
-                    "Схема · высоты примерные",
-                    "Schematic · estimated heights",
-                  )}
+                : district
+                  ? t(
+                      "Схема секторов · без зданий",
+                      "Sector model · no buildings",
+                    )
+                  : t(
+                      "Схема · высоты примерные",
+                      "Schematic · estimated heights",
+                    )}
           </small>
         </div>
         <label className="flightTime">
@@ -239,8 +256,8 @@ export default function Flight({ name, world, points, close }: Props) {
             </button>
           </div>
           <div className="localCoord">
-            {name} · X {(district?.east ?? spawns[name][3]).toFixed(1)} · Y{" "}
-            {(district?.north ?? spawns[name][4]).toFixed(1)}
+            {title} · X {(origin?.east ?? spawns[name][3]).toFixed(1)} · Y{" "}
+            {(origin?.north ?? spawns[name][4]).toFixed(1)}
           </div>
           <p>
             {t(

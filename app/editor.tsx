@@ -1184,7 +1184,7 @@ function Draft({
           ))}
         </div>
       </div>
-      {flying && (district || locations[area]) && (
+      {flying && (world || locations[area]) && (
         <Suspense
           fallback={
             <button className="plain" onClick={() => setFlying(false)}>
@@ -1193,7 +1193,8 @@ function Draft({
           }
         >
           <Flight
-            name={district?.name ?? maps[area]}
+            name={district?.name ?? maps[area] ?? "world"}
+            gcl={gcl}
             world={world}
             points={points}
             close={() => setFlying(false)}
@@ -1347,7 +1348,7 @@ function Draft({
               )}
             </button>
             {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" &&
-              (district || locations[area]) && (
+              (world || locations[area]) && (
                 <button
                   type="button"
                   className="plain mapExpand"
@@ -1361,8 +1362,19 @@ function Draft({
                     color: "#ccc",
                     borderColor: "#ffffff30",
                   }}
-                  title="CodeWalker 3D · β"
-                  aria-label={t("Открыть CodeWalker 3D", "Open CodeWalker 3D")}
+                  title={
+                    world && !district && area < 0
+                      ? t(
+                          "Свободный полёт · вся карта",
+                          "Free flight · entire map",
+                        )
+                      : "CodeWalker 3D · β"
+                  }
+                  aria-label={
+                    world && !district && area < 0
+                      ? t("Открыть всю карту в 3D", "Open full map in 3D")
+                      : t("Открыть CodeWalker 3D", "Open CodeWalker 3D")
+                  }
                   onClick={() => setFlying(true)}
                 >
                   3D
