@@ -370,6 +370,50 @@ function Stats({ row, player }: { row: Row; player: boolean }) {
     </>
   );
 }
+function PlayerSeason({ row }: { row: Row }) {
+  const { t } = useSite();
+  const games = row.history.map((game) => ({
+    game,
+    stats: game.lineup.find((p) => p.id === row.id)!,
+  }));
+  if (!games.length) return null;
+  const teams = [...new Set(games.map((g) => g.stats.family))]
+    .map((id) => families[id])
+    .join(", ");
+  const best = games.reduce((a, b) => (b.stats.kills > a.stats.kills ? b : a));
+  const wins = games.filter((g) => g.game.winner === g.stats.family).length;
+  return (
+    <div className="yearReport">
+      <div>
+        <small>{t("Семьи за сезон", "Season teams")}</small>
+        <b>{teams}</b>
+        <span>
+          {t("Победы", "Wins")} {wins}/{games.length} ·{" "}
+          {Math.round((100 * wins) / games.length)}%
+        </span>
+      </div>
+      <div>
+        <small>K/D</small>
+        <b>{row.kd.toFixed(2)}</b>
+        <span>
+          {row.kills} / {row.deaths}
+        </span>
+      </div>
+      <div>
+        <small>{t("Средний урон", "Avg. damage")}</small>
+        <b>{Math.round(row.damage / games.length)}</b>
+        <span>{t("за матч", "per match")}</span>
+      </div>
+      <Link href={"/matches/" + best.game.id}>
+        <small>{t("Рекорд убийств", "Most kills")} ↗</small>
+        <b>
+          {best.stats.kills} · {maps[best.game.map]}
+        </b>
+        <span>{best.game.date}</span>
+      </Link>
+    </div>
+  );
+}
 function Profile({
   id,
   kind,
@@ -409,6 +453,7 @@ function Profile({
               <h1>{p.name}</h1>
             </div>
           </div>
+          {!player && <SeasonStar id={id} season={season} />}
           <button
             className="btn"
             disabled={!others.length}
@@ -477,7 +522,11 @@ function Profile({
                     {seasonRow.rating}
                   </b>
                 </Link>
-                {!player && <SeasonStar id={id} season={n} />}
+                {player ? (
+                  <PlayerSeason row={seasonRow} />
+                ) : (
+                  <SeasonStar id={id} season={n} />
+                )}
               </div>
             );
           })}

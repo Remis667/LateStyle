@@ -1,5 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
+import Media from "./media";
+import "./extras.css";
 import Ash from "./ash";
 import Picker from "./picker";
 import { Feedback, useNotify, useSetting } from "./feedback";
@@ -22,7 +24,6 @@ import {
   ArrowUpRight,
   MessagesSquare,
   UsersRound,
-  Play,
 } from "lucide-react";
 import { servers, people, matchList, transfers, locations } from "../lib/demo";
 type Translate = (ru: string, en: string) => string;
@@ -365,16 +366,12 @@ function Navigation({ children }: { children: React.ReactNode }) {
               late community
               <ArrowUpRight size={14} aria-hidden />
             </a>
-            <span>
-              <Play size={16} aria-hidden />
-              {t("Медиа семьи", "Family media")}{" "}
-              <small>{t("Скоро", "Soon")}</small>
-            </span>
           </div>
           <Link className="more" href="/faq">
             FAQ <ArrowRight />
           </Link>
         </footer>
+        <Media key={path} />
         {!hideDiscord && (
           <aside className="discordInvite" aria-label="Late Style Discord">
             <a

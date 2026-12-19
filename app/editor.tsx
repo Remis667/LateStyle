@@ -522,7 +522,8 @@ function Draft({
     "#ff4549",
   ]);
   const editing =
-    tool === MOUSE || (tool === ZONE && points[selected]?.tool === ZONE)
+    tool === MOUSE ||
+    (!world && tool === ZONE && points[selected]?.tool === ZONE)
       ? points[selected]
       : undefined;
   const brush = editing?.tool ?? tool;
