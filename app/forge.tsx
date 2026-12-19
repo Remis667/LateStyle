@@ -49,7 +49,12 @@ const lateAnchor = {
   y: 500 + ((1910 - 2300) * 8000) / 576,
 };
 const overviewY = 2300;
-const overview = { ...home, zoom: worldZoom };
+// Crop the unused ocean outside the island, keeping the terrain at its native aspect.
+const overview = {
+  x: 500 + ((1900 - 1800) * 8000) / 1024,
+  y: 500 + ((2350 - 2300) * 8000) / 576,
+  zoom: Math.log2(1024 / 2850) - 3,
+};
 const ease = (t: number) => {
   const u = Math.max(0, Math.min(1, t));
   return u * u * (3 - 2 * u);
@@ -92,17 +97,9 @@ export function useForge(
     return () => observer.disconnect();
   }, [name, canvas]);
   const vertical = 16 / 9 / aspect;
-  // Fit the overview to the frame, limiting the amount of horizontal distortion.
-  const scaleYAt = (zoom: number) =>
-    2 ** zoom *
-    (world ? 1 + (Math.min(1, 1.15 / aspect) - 1) * ease(-zoom / 4) : 1);
-  // Cover the viewport at overview level without overshooting its width.
-  const scaleAt = (zoom: number) =>
-    scaleYAt(zoom) *
-    (world
-      ? 1 +
-        (Math.min(2.4, Math.max(1, aspect / 1.15)) - 1) * ease(-(zoom + 2) / 4)
-      : 1);
+  // Keep the original cartographic proportions at every zoom and viewport size.
+  const scaleYAt = (zoom: number) => 2 ** zoom;
+  const scaleAt = scaleYAt;
   const initial = world ? overview : { ...home, zoom: branding(name).zoom };
   const flight = useRef(0);
   function stop() {
