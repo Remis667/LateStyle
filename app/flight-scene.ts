@@ -1,3 +1,4 @@
+import { districts } from "./gcl";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { blocks } from "../lib/flight-blocks";
@@ -16,8 +17,21 @@ export function createFlight(
   error: () => void,
   inspect: (probe?: Probe) => void,
 ) {
-  const [id, , , east, north, base] = spawns[name];
-  const site = sites.find((s) => s.name === name)!;
+  const district = districts.find((d) => d.name === name);
+  // Fit each district in the central 60% of the flight surface.
+  const [id, , , east, north, base] = district
+    ? [
+        -1,
+        0,
+        0,
+        district.east,
+        district.north,
+        3 + Math.log2(560 / Math.max(district.w, district.h)),
+      ]
+    : spawns[name];
+  const site = district
+    ? { ...district, ratio: 2 ** (6 - base) }
+    : sites.find((s) => s.name === name)!;
   const unit = 2.8125 / 2 ** (base - 3);
   const W = 1664 * unit,
     H = 976 * unit;
@@ -50,7 +64,7 @@ export function createFlight(
   scene.fog = new T.Fog(horizon, W * 0.42, W * 1.12);
   scene.add(sky, sun);
   const texture = new T.TextureLoader().load(
-    "/arenas/ref" + id + ".webp",
+    district ? "/arenas/world.webp" : "/arenas/ref" + id + ".webp",
     () => {
       if (!disposed) {
         invalidate();
@@ -72,10 +86,25 @@ export function createFlight(
   floor.receiveShadow = true;
   scene.add(floor);
   const surround = new T.TextureLoader().load(
-    "/arenas/low" + id + ".webp",
+    district ? "/arenas/world.webp" : "/arenas/low" + id + ".webp",
     invalidate,
   );
   surround.colorSpace = T.SRGBColorSpace;
+  if (district) {
+    for (const [map, extent] of [
+      [texture, 1],
+      [surround, 4],
+    ] as const) {
+      map.repeat.set(
+        (W * extent) / (3600 * 2.8125),
+        (H * extent) / (4600 * 2.8125),
+      );
+      map.offset.set(
+        district.cx / 3600 - map.repeat.x / 2,
+        1 - district.cy / 4600 - map.repeat.y / 2,
+      );
+    }
+  }
   const out = new T.Mesh(
     new T.PlaneGeometry(W * 4, H * 4),
     new T.MeshLambertMaterial({ map: surround }),
@@ -106,7 +135,7 @@ export function createFlight(
     }
   }
   const roofPoints: number[] = [];
-  for (const [x, z, w, d, a, h] of blocks[id]) {
+  for (const [x, z, w, d, a, h] of blocks[id] ?? []) {
     const size = (w * W) / 370;
     addBlock(
       d
@@ -167,7 +196,7 @@ export function createFlight(
   walls.wrapS = walls.wrapT = T.RepeatWrapping;
   walls.colorSpace = T.SRGBColorSpace;
   const body = new T.Mesh(
-    mergeGeometries(solids),
+    solids.length ? mergeGeometries(solids) : new T.BufferGeometry(),
     new T.MeshLambertMaterial({ map: walls }),
   );
   body.castShadow = body.receiveShadow = true;
@@ -207,6 +236,37 @@ export function createFlight(
   const group = new T.Group();
   scene.add(group);
   const labels: { at: T.Vector3; text: string }[] = [];
+  if (district) {
+    for (const { color, vertices } of district.sectors) {
+      pen.beginPath();
+      const shape = new T.Shape();
+      vertices.forEach(([u, v], i) => {
+        const x = (u - district.cx) * 2.8125,
+          z = (v - district.cy) * 2.8125;
+        pen.lineTo(x / unit, z / unit);
+        if (i === 0) shape.moveTo(x, -z);
+        else shape.lineTo(x, -z);
+      });
+      pen.closePath();
+      pen.fillStyle = color + "42";
+      pen.fill();
+      pen.strokeStyle = color;
+      pen.lineWidth = 3;
+      pen.stroke();
+      const edge = new T.Mesh(
+        new T.ExtrudeGeometry(shape, { depth: W * 0.012, bevelEnabled: false }),
+        new T.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.13,
+          depthWrite: false,
+          side: T.DoubleSide,
+        }),
+      );
+      edge.rotation.x = -Math.PI / 2;
+      group.add(edge);
+    }
+  }
   const guide = guides[name];
   if (guide) {
     const [a, b, c, d, e, f] = guide.matrix;
@@ -245,6 +305,8 @@ export function createFlight(
     const x = (p.x - (world ? site.x : 500)) * 1.024 * factor,
       z = (p.y - (world ? site.y : 500)) * 0.576 * factor;
     const r = (p.size ?? 10) * 1.024 * factor;
+    if (district && !p.path && (Math.abs(x) > 832 + r || Math.abs(z) > 488 + r))
+      continue;
     pen.beginPath();
     pen.fillStyle = pen.strokeStyle = p.color ?? "white";
     pen.lineWidth = 3;
@@ -337,10 +399,10 @@ export function createFlight(
   }
   function home() {
     yaw = 0;
-    pitch = -0.72;
+    pitch = district ? -1.04 : -0.72;
     camera.position.set(
       0,
-      W * 0.225 + Math.max(0, altitude(0, H * 0.43)),
+      W * (district ? 0.46 : 0.225) + Math.max(0, altitude(0, H * 0.43)),
       H * 0.43,
     );
     orient();

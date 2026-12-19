@@ -1,3 +1,4 @@
+import { districts } from "./gcl";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -32,6 +33,7 @@ type Props = {
   close: () => void;
 };
 export default function Flight({ name, world, points, close }: Props) {
+  const district = districts.find((d) => d.name === name);
   const { t } = useSite();
   const dialog = useRef<HTMLDialogElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
@@ -158,7 +160,15 @@ export default function Flight({ name, world, points, close }: Props) {
             Late 3D ·{" "}
             {asset
               ? t("Локальная сцена", "Local scene")
-              : t("Схема · высоты примерные", "Schematic · estimated heights")}
+              : district
+                ? t(
+                    "Схема секторов · без зданий",
+                    "Sector model · no buildings",
+                  )
+                : t(
+                    "Схема · высоты примерные",
+                    "Schematic · estimated heights",
+                  )}
           </small>
         </div>
         <label className="flightTime">
@@ -229,8 +239,8 @@ export default function Flight({ name, world, points, close }: Props) {
             </button>
           </div>
           <div className="localCoord">
-            {name} · X {spawns[name][3].toFixed(1)} · Y{" "}
-            {spawns[name][4].toFixed(1)}
+            {name} · X {(district?.east ?? spawns[name][3]).toFixed(1)} · Y{" "}
+            {(district?.north ?? spawns[name][4]).toFixed(1)}
           </div>
           <p>
             {t(

@@ -124,7 +124,9 @@ export function useForge(
   function moveCamera(next: Camera | ((prev: Camera) => Camera)) {
     updateCamera((prev) => {
       const cam = typeof next === "function" ? next(prev) : next;
-      const zoom = name ? Math.max(worldZoom + 6 - base - (world ? 0.65 : 0), cam.zoom) : cam.zoom;
+      const zoom = name
+        ? Math.max(worldZoom + 6 - base - (world ? 0.65 : 0), cam.zoom)
+        : cam.zoom;
       const radius = 500 / scaleAt(zoom);
       function bound(
         value: number,
@@ -307,6 +309,18 @@ export function useForge(
     height,
     aspect,
     stretch: scale / scaleYAt(camera.zoom),
+    focusDistrict: (d: XY & { w: number; h: number }) =>
+      fly(camera, {
+        x: d.x,
+        y: d.y,
+        zoom: Math.log2(128 / (1.28 * Math.max(d.w, d.h * aspect))),
+      }),
+    fitGcl: () =>
+      fly(camera, {
+        ...overview,
+        y: 500 + ((2200 - 2300) * 8000) / 576,
+        zoom: Math.log2(128 / Math.max(2850, 3650 * aspect)),
+      }),
     visitZone: (p: XY & { size?: number }) =>
       fly(camera, {
         x: p.x,
@@ -382,10 +396,12 @@ type WorldView = ReturnType<typeof useForge>;
 export function WorldBackdrop({
   view,
   labels,
+  gcl,
   selected,
 }: {
   view: WorldView;
   labels: boolean;
+  gcl?: boolean;
   selected?: string;
 }) {
   const visible = sites.filter((site) => {
@@ -414,7 +430,8 @@ export function WorldBackdrop({
         height={(4600 * 8000) / 576}
         preserveAspectRatio="none"
       />
-      {view.zoom > 3.5 &&
+      {!gcl &&
+        view.zoom > 3.5 &&
         visible.map((s) => (
           <g key={s.id} transform={s.transform}>
             <ArenaBackdrop name={s.name} detail={view.scale * s.ratio} />
@@ -472,14 +489,16 @@ export function WorldLinks({
   view,
   width,
   jump,
+  anchorsList = sites,
 }: {
+  anchorsList?: (XY & { name: string })[];
   view: WorldView;
   width: number;
   jump: (name: string) => void;
 }) {
   if (view.zoom > 4) return null;
   const height = width / view.aspect;
-  const anchors = sites
+  const anchors = anchorsList
     .map((s) => ({
       name: s.name,
       x: ((s.x - view.offsetX) * view.scale * width) / 1000,
@@ -521,11 +540,12 @@ export function WorldLinks({
             left + (right ? inset : 0) > markX - 52 * markUnit - 12
           ) {
             const above = markY - clearance;
-            top = above >= last + step && above <= limit
-              ? above
-              : markY + clearance <= limit
-                ? markY + clearance
-                : Math.max(step / 2, above);
+            top =
+              above >= last + step && above <= limit
+                ? above
+                : markY + clearance <= limit
+                  ? markY + clearance
+                  : Math.max(step / 2, above);
           }
           last = top;
           return (

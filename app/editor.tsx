@@ -1,3 +1,4 @@
+import { districts, GclOverlay } from "./gcl";
 import { lazy, Suspense } from "react";
 import { branding } from "./branding";
 import { Callouts } from "./callouts";
@@ -431,6 +432,8 @@ function Draft({
   const [flying, setFlying] = useState(false);
   const [destination, setDestination] = useState(-1);
   const [gcl, setGcl] = useState(false);
+  const [districtIndex, chooseDistrict] = useState(-1);
+  const district = gcl ? districts[districtIndex] : undefined;
   const storageKey = gcl
     ? "draft-world-gcl-v1"
     : world && destination >= 0
@@ -910,7 +913,11 @@ function Draft({
   function swap(mode: boolean) {
     if (mode === gcl || (failed && !confirmSwitch())) return;
     setGcl(mode);
-    goTo(-1);
+    chooseDistrict(-1);
+    if (mode) {
+      setDestination(-1);
+      view.fitGcl();
+    } else goTo(-1);
     pick(MOUSE);
   }
   function confirmSwitch() {
@@ -922,8 +929,13 @@ function Draft({
     );
   }
   function visit(i: number) {
+    setRouteId(undefined);
+    chooseDistrict(i <= -2 ? -i - 2 : -1);
     if (i < 0) {
-      view.reset();
+      const target = districts[-i - 2];
+      if (target) view.focusDistrict(target);
+      else view.fitGcl();
+      pick(MOUSE);
       set({ ...current, selected: -1 });
       return;
     }
@@ -993,9 +1005,19 @@ function Draft({
               <div className="areaSelect">
                 <Picker<number>
                   label={t("Зоны ГЦЛ", "GCL zones")}
-                  value={points[selected]?.tool === ZONE ? selected : -1}
+                  value={
+                    district
+                      ? -2 - districtIndex
+                      : points[selected]?.tool === ZONE
+                        ? selected
+                        : -1
+                  }
                   options={[
                     [-1, t("Вся карта GTA", "Full GTA map")],
+                    ...districts.map((d, i): [number, string] => [
+                      -2 - i,
+                      d.name,
+                    ]),
                     ...zones.map(({ i, p }): [number, string] => [
                       i,
                       p.zoneName || "GCL",
@@ -1004,6 +1026,21 @@ function Draft({
                   change={visit}
                 />
               </div>
+              <button
+                className="btn"
+                onClick={() =>
+                  visit(
+                    district
+                      ? -2 - districtIndex
+                      : points[selected]?.tool === ZONE
+                        ? selected
+                        : -1,
+                  )
+                }
+              >
+                <LocateFixed size={17} />
+                {t("Перейти", "Go to")}
+              </button>
               <button
                 className="btn"
                 onClick={() => {
@@ -1135,7 +1172,7 @@ function Draft({
           ))}
         </div>
       </div>
-      {flying && locations[area] && (
+      {flying && (district || locations[area]) && (
         <Suspense
           fallback={
             <button className="plain" onClick={() => setFlying(false)}>
@@ -1144,7 +1181,7 @@ function Draft({
           }
         >
           <Flight
-            name={maps[area]}
+            name={district?.name ?? maps[area]}
             world={world}
             points={points}
             close={() => setFlying(false)}
@@ -1220,8 +1257,8 @@ function Draft({
             <p>
               {gcl
                 ? t(
-                    "Выберите «Зона» и нажмите на карту, чтобы добавить зону ГЦЛ.",
-                    "Choose Zone and tap the map to add a GCL zone.",
+                    "Границы секторов нанесены по скриншотам и могут отличаться от игровых.",
+                    "Sector outlines are approximate, based on screenshots.",
                   )
                 : t(
                     "Добавьте первую метку на карту.",
@@ -1288,7 +1325,7 @@ function Draft({
               )}
             </button>
             {process.env.NEXT_PUBLIC_ENABLE_FLIGHT !== "0" &&
-              locations[area] && (
+              (district || locations[area]) && (
                 <button
                   type="button"
                   className="plain mapExpand"
@@ -1532,11 +1569,16 @@ function Draft({
                   aria-hidden
                 >
                   {world ? (
-                    <WorldBackdrop
-                      view={view}
-                      labels={showGuide}
-                      selected={maps[destination]}
-                    />
+                    <>
+                      {" "}
+                      <WorldBackdrop
+                        view={view}
+                        labels={!gcl && showGuide}
+                        selected={maps[destination]}
+                        gcl={gcl}
+                      />
+                      {gcl && <GclOverlay active={districtIndex} />}
+                    </>
                   ) : (
                     <>
                       {forgeSource && <ArenaBackdrop name={maps[map]} />}
@@ -1568,19 +1610,26 @@ function Draft({
               </button>
               {world && (
                 <>
-                  {!gcl && tool === MOUSE && (
-                    <WorldLinks
-                      view={view}
-                      width={canvasWidth}
-                      jump={(name) =>
-                        goTo(
-                          maps[destination] === name
-                            ? destination
-                            : maps.indexOf(name),
-                        )
-                      }
-                    />
-                  )}
+                  {(!gcl || (view.zoom < 2.1 && !district)) &&
+                    tool === MOUSE && (
+                      <WorldLinks
+                        view={view}
+                        width={canvasWidth}
+                        anchorsList={gcl ? districts : undefined}
+                        jump={(name) =>
+                          gcl
+                            ? visit(
+                                -2 -
+                                  districts.findIndex((d) => d.name === name),
+                              )
+                            : goTo(
+                                maps[destination] === name
+                                  ? destination
+                                  : maps.indexOf(name),
+                              )
+                        }
+                      />
+                    )}
                   <div className="worldZoom">
                     <button
                       type="button"
