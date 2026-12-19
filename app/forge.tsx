@@ -2,6 +2,7 @@ import { Callouts } from "./callouts";
 import { branding } from "./branding";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -83,6 +84,7 @@ export function useForge(
   name: string,
   canvas: RefObject<HTMLButtonElement | null>,
   handleWheel: (event: WheelEvent) => boolean,
+  onOverview?: () => void,
 ) {
   const world = name === "world";
   const [aspect, setAspect] = useState(world ? 1 : 16 / 9);
@@ -242,7 +244,18 @@ export function useForge(
         (to.y - 500) / scaleYAt(zoom),
     };
   }
+  // Only deliberate zoom-out gestures may leave a district. Flyovers also cross this zoom.
+  const overviewLimit = 2.85 - base;
   function zoomBy(amount: number, anchor: XY = home) {
+    if (
+      world &&
+      amount < 0 &&
+      camera.zoom + amount <= overviewLimit &&
+      onOverview
+    ) {
+      onOverview();
+      return;
+    }
     setCamera((cam) => navigate(cam, anchor, anchor, amount));
   }
   useEffect(() => {
@@ -281,6 +294,16 @@ export function useForge(
       b && active.distance
         ? Math.log2(Math.max(1, distance(a, b)) / active.distance)
         : 0;
+    if (
+      world &&
+      delta < 0 &&
+      active.cam.zoom + delta <= overviewLimit &&
+      onOverview
+    ) {
+      gesture.current = null;
+      onOverview();
+      return;
+    }
     setCamera(navigate(active.cam, active.start, mid, delta));
   }
   function end(e: PointerEvent<HTMLButtonElement>) {
@@ -315,11 +338,11 @@ export function useForge(
         y: d.y,
         zoom: Math.log2(128 / (1.28 * Math.max(d.w, d.h * aspect))),
       }),
-    fitGcl: () =>
+    fitOverview: () =>
       fly(camera, {
         ...overview,
         y: 500 + ((2200 - 2300) * 8000) / 576,
-        zoom: Math.log2(128 / Math.max(2850, 3650 * aspect)),
+        zoom: Math.log2(128 / Math.max(2850, 3660 * aspect)),
       }),
     visitZone: (p: XY & { size?: number }) =>
       fly(camera, {
@@ -392,6 +415,33 @@ export function ArenaBackdrop({
   );
 }
 
+// Paint crops in increasing resolution order so a neighbouring overview
+// can never hide a detailed roof or road. Units match the saved world drafts.
+const terrainLayers = sites
+  .flatMap((site) => {
+    const base = spawns[site.name][5];
+    function tile(prefix: string, level: number, width = 1664, height = 976) {
+      const w = ((width * 1000) / 1024) * 2 ** (6 - level);
+      const h = ((height * 1000) / 576) * 2 ** (6 - level);
+      return {
+        x: site.x - w / 2,
+        y: site.y - h / 2,
+        w,
+        h,
+        level,
+        file: prefix + site.id,
+      };
+    }
+    return [
+      tile("low", base - 2),
+      tile("ref", base),
+      ...(base < 8
+        ? [tile("hi", 8, 2400, [0, 9, 11, 13].includes(site.id) ? 1120 : 1360)]
+        : []),
+    ];
+  })
+  .sort((a, b) => a.level - b.level);
+
 type WorldView = ReturnType<typeof useForge>;
 export function WorldBackdrop({
   view,
@@ -404,6 +454,7 @@ export function WorldBackdrop({
   gcl?: boolean;
   selected?: string;
 }) {
+  const sharpenId = useId();
   const visible = sites.filter((site) => {
     const margin = site.ratio * 3500;
     return (
@@ -422,21 +473,57 @@ export function WorldBackdrop({
   visible.sort((a, b) => distanceToView(b) - distanceToView(a));
   return (
     <g pointerEvents="none">
-      <image
-        href="/arenas/world.webp"
-        x={500 - (1800 * 8000) / 1024}
-        y={500 - (2300 * 8000) / 576}
-        width={(3600 * 8000) / 1024}
-        height={(4600 * 8000) / 576}
-        preserveAspectRatio="none"
-      />
-      {!gcl &&
-        view.zoom > 3.5 &&
-        visible.map((s) => (
-          <g key={s.id} transform={s.transform}>
-            <ArenaBackdrop name={s.name} detail={view.scale * s.ratio} />
-          </g>
-        ))}
+      <defs>
+        <filter
+          id={sharpenId}
+          filterUnits="userSpaceOnUse"
+          x={view.offsetX}
+          y={view.offsetY}
+          width={1000 / view.scale}
+          height={view.height}
+          colorInterpolationFilters="sRGB"
+        >
+          <feConvolveMatrix
+            order="3"
+            kernelMatrix="0 -0.32 0 -0.32 2.28 -0.32 0 -0.32 0"
+            divisor="1"
+            preserveAlpha="true"
+          />
+        </filter>
+      </defs>
+      <g filter={view.zoom > 3.1 ? `url(#${sharpenId})` : undefined}>
+        <image
+          href="/arenas/world.webp"
+          x={500 - (1800 * 8000) / 1024}
+          y={500 - (2300 * 8000) / 576}
+          width={(3600 * 8000) / 1024}
+          height={(4600 * 8000) / 576}
+          preserveAspectRatio="none"
+        />
+        {view.zoom > 2.35 &&
+          terrainLayers.map((layer) => {
+            const { x, y, w, h, level, file } = layer;
+            if (
+              (level > Math.ceil(view.zoom) + 2 && view.zoom < 3.45) ||
+              x + w < view.offsetX ||
+              y + h < view.offsetY ||
+              x > view.offsetX + 1000 / view.scale ||
+              y > view.offsetY + view.height
+            )
+              return null;
+            return (
+              <image
+                key={file}
+                href={`/arenas/${file}.webp`}
+                x={x}
+                y={y}
+                width={w}
+                height={h}
+                preserveAspectRatio="none"
+              />
+            );
+          })}
+      </g>
       {view.zoom < 2.25 && (
         <g
           transform={`translate(${lateAnchor.x} ${lateAnchor.y}) scale(${52 / view.stretch} 92.4444) rotate(-8)`}
@@ -459,22 +546,27 @@ export function WorldBackdrop({
         </g>
       )}
       {visible
-        .filter((site) => labels && site.name === selected)
+        .filter(
+          (site) =>
+            !gcl && (selected ? site.name === selected : view.zoom > 3.75),
+        )
         .map(({ name, id, transform, ratio, logo }) => (
           <g key={id} transform={transform}>
-            <Callouts
-              name={name}
-              scale={view.scale * ratio}
-              labels={labels && view.zoom > 4}
-            />
-            {view.zoom > 4 && (
+            {labels && name === selected && (
+              <Callouts
+                name={name}
+                scale={view.scale * ratio}
+                labels={view.zoom > 4}
+              />
+            )}
+            {view.zoom > 3.75 && (
               <image
                 href="/late.png"
                 x={logo.x - logo.size / 2}
                 y={logo.y - (logo.size * 8) / 9}
                 width={logo.size}
                 height={(logo.size * 16) / 9}
-                opacity={0.22}
+                opacity={0.44}
                 preserveAspectRatio="none"
               />
             )}

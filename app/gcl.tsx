@@ -97,7 +97,17 @@ export const districts = [
     o: "51,16 84,0 95,13 100,26 99,38 92,45 74,52",
   }),
 ];
-export function GclOverlay({ active }: { active: number }) {
+// Open spaces outside each district's polygons, in overview image pixels.
+const watermark: Record<string, [number, number]> = {
+  paleto: [1890, 931],
+  vinewood: [1445, 2914],
+  mirror: [1960, 3253],
+  vespucci: [1480, 3485],
+  "gun-game": [1510, 3533],
+  ghetto: [1780, 3450],
+  industrial: [2060, 3550],
+};
+export function GclOverlay({ active, zoom }: { active: number; zoom: number }) {
   return (
     <g
       pointerEvents="none"
@@ -105,12 +115,22 @@ export function GclOverlay({ active }: { active: number }) {
     >
       {districts.map((d, i) => (
         <g key={d.key} opacity={active < 0 || active === i ? 1 : 0.45}>
+          {zoom > 2.85 && (active < 0 || active === i) && (
+            <image
+              href="/late.png"
+              x={watermark[d.key][0] - Math.min(d.h, d.w) * 0.05}
+              y={watermark[d.key][1] - Math.min(d.h, d.w) * 0.05}
+              width={Math.min(d.h, d.w) * 0.1}
+              height={Math.min(d.h, d.w) * 0.1}
+              opacity={0.68}
+            />
+          )}
           {d.sectors.map(({ color, vertices }) => (
             <polygon
               key={color}
               points={vertices.join(" ")}
               fill={color}
-              fillOpacity={active < 0 ? 0.46 : 0.23}
+              fillOpacity={zoom < 2.85 ? 0.46 : 0.13}
               stroke={color}
               strokeWidth={1.6}
               vectorEffect="non-scaling-stroke"

@@ -577,10 +577,21 @@ function Draft({
       }
       return e.ctrlKey || e.metaKey;
     },
+    world
+      ? () => {
+          if (failed && !confirmSwitch()) return;
+          chooseDistrict(-1);
+          setDestination(-1);
+          setRouteId(undefined);
+          pick(MOUSE);
+          set({ ...current, selected: -1 });
+          view.fitOverview();
+        }
+      : undefined,
   );
   function goTo(index: number) {
     setDestination(index);
-    if (index < 0) view.reset();
+    if (index < 0) view.fitOverview();
     else view.jump(maps[index]);
   }
   const [canvasWidth, setCanvasWidth] = useState(1000);
@@ -916,7 +927,7 @@ function Draft({
     chooseDistrict(-1);
     if (mode) {
       setDestination(-1);
-      view.fitGcl();
+      view.fitOverview();
     } else goTo(-1);
     pick(MOUSE);
   }
@@ -934,7 +945,7 @@ function Draft({
     if (i < 0) {
       const target = districts[-i - 2];
       if (target) view.focusDistrict(target);
-      else view.fitGcl();
+      else view.fitOverview();
       pick(MOUSE);
       set({ ...current, selected: -1 });
       return;
@@ -1577,7 +1588,9 @@ function Draft({
                         selected={maps[destination]}
                         gcl={gcl}
                       />
-                      {gcl && <GclOverlay active={districtIndex} />}
+                      {gcl && (
+                        <GclOverlay active={districtIndex} zoom={view.zoom} />
+                      )}
                     </>
                   ) : (
                     <>
@@ -1610,7 +1623,7 @@ function Draft({
               </button>
               {world && (
                 <>
-                  {(!gcl || (view.zoom < 2.1 && !district)) &&
+                  {(!gcl || (view.zoom < 2.85 && !district)) &&
                     tool === MOUSE && (
                       <WorldLinks
                         view={view}
